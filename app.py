@@ -470,7 +470,8 @@ def main():
         # 端口被占用：若已是 WF 在运行则直接打开浏览器；否则给出明确提示
         try:
             import urllib.request
-            with urllib.request.urlopen(url + '/api/ping', timeout=1.5) as r:
+            _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # 绕过系统代理
+            with _opener.open(url + '/api/ping', timeout=1.5) as r:
                 info = json.loads(r.read().decode('utf-8', errors='ignore'))
             if isinstance(info, dict) and info.get('app') == APP_ID:
                 print('WF 已在运行，正在打开浏览器：' + url)

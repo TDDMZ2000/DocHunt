@@ -20,6 +20,7 @@ import indexer
 _T0 = time.time()
 _EXITING = False        # 真正退出标志（区分「关闭窗口隐藏到托盘」）
 _TRAY = None            # TrayIcon 实例（保持引用，避免被回收）
+_LOADED_EVT = threading.Event()   # 页面加载完成事件（托盘图标等非关键初始化等它之后再创建，避免占用 UI 线程）
 
 
 def _trace(msg):
@@ -70,25 +71,34 @@ def _acquire_single_mutex():
         return True
 
 
+def _local_opener():
+    """访问本机 127.0.0.1 用的 opener：绕过系统代理。
+    注意：Windows 上 urllib 默认会读取 IE/系统代理设置，把 127.0.0.1 的请求也转发给代理，
+    未开代理或端口无人监听时会卡到超时（实测启动时白白多等 1.6 秒）。"""
+    import urllib.request
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def _ping_existing(port, timeout=1.2):
-    """探测端口上是否已有服务。返回 ('wf', info) / ('other', None) / (None, None)。"""
+    """探测端口上是否已有服务。返回 ('wf', info) / ('other', None) / (None, None)。
+    先用短超时 TCP 连接快速判断端口是否有人监听（正常启动时没人监听，可立即返回，不必等 HTTP 超时）。"""
     import socket
+    try:
+        with socket.create_connection(('127.0.0.1', port), timeout=0.25):
+            pass
+    except OSError:
+        return None, None
+    import urllib.request
     url = 'http://127.0.0.1:%d/api/ping' % port
     try:
-        import urllib.request
         req = urllib.request.Request(url, headers={'Connection': 'close'})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _local_opener().open(req, timeout=timeout) as r:
             data = json.loads(r.read().decode('utf-8', errors='ignore'))
         if isinstance(data, dict) and data.get('app') == 'wf-local-search':
             return 'wf', data
         return 'other', None
     except Exception:
-        pass
-    try:
-        with socket.create_connection(('127.0.0.1', port), timeout=0.4):
-            return 'other', None
-    except OSError:
-        return None, None
+        return 'other', None
 
 
 def _activate_existing(port):
@@ -98,7 +108,7 @@ def _activate_existing(port):
         req = urllib.request.Request(
             'http://127.0.0.1:%d/api/activate' % port, data=b'{}',
             headers={'Content-Type': 'application/json', 'Connection': 'close'})
-        with urllib.request.urlopen(req, timeout=2.0) as r:
+        with _local_opener().open(req, timeout=2.0) as r:
             r.read()
         return True
     except Exception:
@@ -261,6 +271,10 @@ def _setup_tray_when_ready(win):
         if form is None:
             _log_error('托盘初始化：未找到窗口实例')
             return
+
+        # 等页面加载完成（或最多等 2.5 秒）再创建托盘图标：
+        # 托盘创建要占用 UI 线程，推迟到页面出来之后，不与 WebView2 初始化抢时间。
+        _LOADED_EVT.wait(2.5)
 
         from tray import TrayIcon
         icon_path = os.path.join(config.RES_DIR, 'wf_app.ico')
@@ -471,7 +485,7 @@ def main():
         _trace('port occupied by other app, exit')
         return
 
-    indexer.init_db()
+    url = 'http://127.0.0.1:%d' % config.PORT
     os.makedirs(config.WEB_DIR, exist_ok=True)
     webview_data = config.WEBVIEW_DATA_DIR
     try:
@@ -479,58 +493,77 @@ def main():
     except OSError:
         webview_data = None
 
-    # 软件目录可能移动过：已启用开机自启动时，刷新注册表里的启动路径
-    try:
-        import autostart
-        autostart.refresh_if_enabled()
-    except Exception:
-        pass
+    # 后端（索引库初始化 + 本地 HTTP 服务 + 搜索连接池预热）放到后台线程启动，
+    # 与主线程的 pywebview / WebView2 初始化并行，缩短窗口出现与页面显示时间。
+    server_box = {}
 
-    try:
-        server = start_server()
-    except OSError as e:
-        state, _info = _ping_existing(config.PORT, timeout=2.0)
-        if state == 'wf':
-            _activate_existing(config.PORT)
-            _trace('bind failed but existing WF found, activated, exit')
+    def _boot_backend():
+        try:
+            indexer.init_db()
+        except Exception:
+            _log_error('索引库初始化失败\n' + traceback.format_exc())
+        # 软件目录可能移动过：已启用开机自启动时，刷新注册表里的启动路径
+        try:
+            import autostart
+            autostart.refresh_if_enabled()
+        except Exception:
+            pass
+        try:
+            server_box['server'] = start_server()
+        except OSError as e:
+            state, _info = _ping_existing(config.PORT, timeout=2.0)
+            if state == 'wf':
+                _activate_existing(config.PORT)
+                _trace('bind failed but existing WF found, activated, exit')
+            else:
+                _show_error_box('WF 无法启动', '端口 %d 已被其他程序占用，WF 无法启动。\n\n'
+                                '请关闭占用该端口的程序后重试，或修改 config.py 中的 PORT。\n\n'
+                                '错误信息：%s' % (config.PORT, e))
+                _trace('bind failed: %s' % e)
+            _hard_exit()
             return
-        _show_error_box('WF 无法启动', '端口 %d 已被其他程序占用，WF 无法启动。\n\n'
-                        '请关闭占用该端口的程序后重试，或修改 config.py 中的 PORT。\n\n'
-                        '错误信息：%s' % (config.PORT, e))
-        _trace('bind failed: %s' % e)
-        return
-    # 注册「唤起主窗口」回调：重复启动 WF 时新进程会调用 /api/activate
-    try:
-        import app as _app
-        _app.set_activate_callback(_show_main_window)
-    except Exception:
-        pass
-    _trace('http server started')
-    url = 'http://127.0.0.1:%d' % config.PORT
-
-    # 后台预热搜索连接池 + SQLite 缓存，避免首次搜索冷启动
-    def _prewarm():
+        # 注册「唤起主窗口」回调：重复启动 WF 时新进程会调用 /api/activate
+        try:
+            import app as _app
+            _app.set_activate_callback(_show_main_window)
+        except Exception:
+            pass
+        _trace('http server started')
+        # 预热搜索连接池 + SQLite 缓存，避免首次搜索冷启动
         try:
             import search
             search.warmup(4)
             _trace('search pool warmed')
         except Exception:
             pass
-    threading.Thread(target=_prewarm, daemon=True).start()
+
+    threading.Thread(target=_boot_backend, daemon=True).start()
 
     try:
         import webview
         _trace('pywebview imported')
     except ImportError:
         _log_error('pywebview 未安装，改用浏览器模式\n' + traceback.format_exc())
+        for _ in range(100):
+            if 'server' in server_box:
+                break
+            time.sleep(0.05)
         webbrowser.open(url)
         try:
             while True:
                 time.sleep(1)
         except KeyboardInterrupt:
             pass
-        server.shutdown()
+        try:
+            if 'server' in server_box:
+                server_box['server'].shutdown()
+        except Exception:
+            pass
         return
+
+    def _on_page_loaded(*a, **k):
+        _trace('page loaded event')
+        _LOADED_EVT.set()
 
     try:
         api = WindowApi()
@@ -549,7 +582,7 @@ def main():
             js_api=api,
         )
         try:
-            win.events.loaded += lambda *a, **k: _trace('page loaded event')
+            win.events.loaded += _on_page_loaded
             win.events.closing += _on_window_closing
         except Exception:
             pass
@@ -581,8 +614,10 @@ def main():
         except Exception:
             pass
         try:
-            server.shutdown()
-            server.server_close()
+            srv = server_box.get('server')
+            if srv is not None:
+                srv.shutdown()
+                srv.server_close()
         except Exception:
             pass
         _hard_exit()
