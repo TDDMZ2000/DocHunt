@@ -1,0 +1,21 @@
+# 运行时数据
+/index/
+/settings.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# 打包产物
+/build/
+/dist/
+*.spec
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+*.log
+*.tmp
+Thumbs.db
+.DS_Store
