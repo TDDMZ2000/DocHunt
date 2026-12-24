@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""WF - 索引器
+"""DocHunt - 索引器
 解析 PDF / DOCX / XLSX / PPTX / EPUB / 文本 等文件正文，写入 SQLite FTS5 索引。
 支持增量索引（路径 + 修改时间 + 大小），按批提交保证中断不丢进度。
 """

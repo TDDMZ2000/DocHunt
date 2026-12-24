@@ -4,7 +4,7 @@ import os
 import sys
 
 RUN_KEY = r'Software\Microsoft\Windows\CurrentVersion\Run'
-APP_NAME = 'WF'
+APP_NAME = 'DocHunt'
 
 try:
     import winreg

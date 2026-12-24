@@ -10,6 +10,17 @@
 
 ---
 
+## v1.2.0（2026-12-24）
+
+**软件更名为 DocHunt**（本地文档搜索）。
+
+- 软件名称、窗口标题、界面文案、托盘菜单与气泡、单实例互斥体、应用标识（`dochunt-local-search`）、开机自启注册表项名称（`DocHunt`）、导出文件名（`DocHunt_search_results.csv`）、日志文件名、图标文件（`dochunt.ico`，全新蓝底「DH」图标）全部更新为 DocHunt
+- 前端内部样式/存储键前缀由旧缩写改为 `dh-` / `dochunt_`（首次启动后旧的界面偏好与搜索历史不会沿用，属于更名后的预期变化）
+- 公开仓库更名为 DocHunt（`github.com/TDDMZ2000/DocHunt`），私有仓库更名为 dochunt-dev；README、使用说明、更新日志与示例截图同步更新
+- 免安装包更名为 `DocHunt_v1.2.0_win64.zip`，程序文件为 `DocHunt.exe`
+
+---
+
 ## v1.1.1（2026-12-24）
 
 缺陷修复与检索优化（来自全流程测试报告）：

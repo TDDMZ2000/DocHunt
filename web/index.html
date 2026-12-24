@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WF</title>
+<title>DocHunt</title>
 <link rel="icon" href="/favicon.ico" type="image/x-icon">
 <link rel="stylesheet" href="fonts/noto-sans-sc.css">
 <style>
@@ -86,7 +86,7 @@ button{cursor:pointer}
 .side-index-top span:first-child{color:var(--text);font-weight:600;font-size:calc(11.5px * var(--fs,1));display:inline-flex;
   align-items:center;gap:5px;white-space:nowrap}
 .side-index.running .side-index-top span:first-child::before{content:'';width:8px;height:8px;flex-shrink:0;
-  border:2px solid var(--primary);border-right-color:transparent;border-radius:50%;animation:wfSpin .7s linear infinite}
+  border:2px solid var(--primary);border-right-color:transparent;border-radius:50%;animation:dhSpin .7s linear infinite}
 .side-index.done .side-index-top span:first-child{color:#1f8a3b}
 .side-index .prog-track{height:5px;margin:0 0 6px}
 .side-index-msg{line-height:1.5;word-break:break-all;max-height:34px;overflow:hidden}
@@ -129,40 +129,40 @@ button{cursor:pointer}
 .f-select{height:30px;border:1px solid var(--border);border-radius:9px;background:var(--card);
   color:var(--text);font-size:calc(12px * var(--fs,1));padding:0 8px;outline:none}
 /* 自定义下拉框：macOS 风格圆角浮层菜单，替代原生 select 的矩形弹出列表 */
-select.f-select.wf-native{position:absolute!important;width:1px!important;height:1px!important;margin:0!important;
+select.f-select.dh-native{position:absolute!important;width:1px!important;height:1px!important;margin:0!important;
   padding:0!important;border:0!important;opacity:0!important;pointer-events:none!important;overflow:hidden;clip:rect(0 0 0 0)}
-.wf-select{position:relative;display:inline-flex;vertical-align:middle}
-.wf-select.wide{display:block;width:100%;margin-top:6px}
-.wf-select-btn{height:30px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;
+.dh-select{position:relative;display:inline-flex;vertical-align:middle}
+.dh-select.wide{display:block;width:100%;margin-top:6px}
+.dh-select-btn{height:30px;width:100%;display:flex;align-items:center;justify-content:space-between;gap:7px;
   border:1px solid var(--border);border-radius:9px;background:var(--card);color:var(--text);
   font-family:inherit;font-size:calc(12px * var(--fs,1));line-height:1.2;padding:0 8px 0 11px;
   outline:none;cursor:pointer;white-space:nowrap;
   transition:border-color .15s,box-shadow .15s,background .15s}
-.wf-select-btn:hover{border-color:rgba(127,127,127,.42)}
-.wf-select.open .wf-select-btn,.wf-select-btn:focus-visible{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
-.wf-select-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-.wf-select-arrow{width:13px;height:13px;flex-shrink:0;stroke:var(--muted);transition:transform .2s ease,stroke .2s}
-.wf-select.open .wf-select-arrow{transform:rotate(180deg);stroke:var(--primary)}
-.wf-select.wide .wf-select-btn{height:34px;font-size:calc(12.5px * var(--fs,1))}
-.wf-select-menu{position:fixed;z-index:180;display:flex;flex-direction:column;gap:1px;min-width:96px;
+.dh-select-btn:hover{border-color:rgba(127,127,127,.42)}
+.dh-select.open .dh-select-btn,.dh-select-btn:focus-visible{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-light)}
+.dh-select-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.dh-select-arrow{width:13px;height:13px;flex-shrink:0;stroke:var(--muted);transition:transform .2s ease,stroke .2s}
+.dh-select.open .dh-select-arrow{transform:rotate(180deg);stroke:var(--primary)}
+.dh-select.wide .dh-select-btn{height:34px;font-size:calc(12.5px * var(--fs,1))}
+.dh-select-menu{position:fixed;z-index:180;display:flex;flex-direction:column;gap:1px;min-width:96px;
   max-width:min(340px,90vw);padding:5px;background:var(--card);border:1px solid var(--border);border-radius:12px;
   box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.07),0 12px 34px rgba(0,0,0,.18);
   visibility:hidden;opacity:0;transform:translateY(-5px) scale(.97);transform-origin:top left;pointer-events:none;
   transition:opacity .14s ease,transform .14s ease,visibility .14s}
 @media (prefers-color-scheme: dark){
-  .wf-select-menu{box-shadow:0 0 0 .5px rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.35),0 14px 40px rgba(0,0,0,.55)}
+  .dh-select-menu{box-shadow:0 0 0 .5px rgba(255,255,255,.06),0 2px 8px rgba(0,0,0,.35),0 14px 40px rgba(0,0,0,.55)}
 }
-.wf-select.open .wf-select-menu{visibility:visible;opacity:1;transform:none;pointer-events:auto}
-.wf-select-opt{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;
+.dh-select.open .dh-select-menu{visibility:visible;opacity:1;transform:none;pointer-events:auto}
+.dh-select-opt{display:flex;align-items:center;justify-content:space-between;gap:18px;width:100%;
   padding:7px 10px;border:none;border-radius:8px;background:transparent;color:var(--text);
   font-family:inherit;font-size:calc(12.5px * var(--fs,1));line-height:1.45;text-align:left;white-space:nowrap;cursor:pointer;
   transition:background .1s,color .1s}
-.wf-select-opt .opt-label{flex:1}
-.wf-select-opt svg{width:14px;height:14px;flex-shrink:0;stroke:var(--primary);opacity:0;transition:opacity .1s,stroke .1s}
-.wf-select-opt.selected{font-weight:600}
-.wf-select-opt.selected svg{opacity:1}
-.wf-select-opt:hover,.wf-select-opt.active{background:var(--primary);color:#fff;font-weight:500}
-.wf-select-opt:hover svg,.wf-select-opt.active svg{stroke:#fff}
+.dh-select-opt .opt-label{flex:1}
+.dh-select-opt svg{width:14px;height:14px;flex-shrink:0;stroke:var(--primary);opacity:0;transition:opacity .1s,stroke .1s}
+.dh-select-opt.selected{font-weight:600}
+.dh-select-opt.selected svg{opacity:1}
+.dh-select-opt:hover,.dh-select-opt.active{background:var(--primary);color:#fff;font-weight:500}
+.dh-select-opt:hover svg,.dh-select-opt.active svg{stroke:#fff}
 
 .results-area{flex:1;overflow-y:auto;padding:0 28px 28px}
 .result-meta{display:flex;justify-content:space-between;align-items:center;
@@ -177,17 +177,17 @@ select.f-select.wf-native{position:absolute!important;width:1px!important;height
 .state-pill.fail{color:var(--danger);background:rgba(255,59,48,.10)}
 .state-pill svg{width:11px;height:11px;flex-shrink:0}
 .spin{width:11px;height:11px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
-  animation:wfSpin .7s linear infinite;display:inline-block;flex-shrink:0}
-@keyframes wfSpin{to{transform:rotate(360deg)}}
+  animation:dhSpin .7s linear infinite;display:inline-block;flex-shrink:0}
+@keyframes dhSpin{to{transform:rotate(360deg)}}
 .search-progress{height:2px;margin:0 28px;border-radius:1px;overflow:hidden;opacity:0;transition:opacity .18s}
 .search-progress.show{opacity:1}
 .search-progress .bar{height:100%;width:32%;border-radius:1px;background:var(--primary);
-  animation:wfSlide 1.05s ease-in-out infinite}
-@keyframes wfSlide{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}
+  animation:dhSlide 1.05s ease-in-out infinite}
+@keyframes dhSlide{0%{transform:translateX(-110%)}100%{transform:translateX(330%)}}
 .searching-box{display:flex;flex-direction:column;align-items:center;gap:14px;padding:78px 20px;
   color:var(--muted);font-size:calc(13px * var(--fs,1))}
 .searching-box .bigspin{width:30px;height:30px;border:3px solid var(--primary-light);border-top-color:var(--primary);
-  border-radius:50%;animation:wfSpin .8s linear infinite}
+  border-radius:50%;animation:dhSpin .8s linear infinite}
 .searching-box b{color:var(--text);font-weight:600}
 .results.dim{opacity:.35;pointer-events:none;transition:opacity .15s}
 .results{display:flex;flex-direction:column;gap:10px}
@@ -500,7 +500,7 @@ body.maximized .rz{display:none}
 .picker-loading{text-align:center;color:var(--muted);font-size:calc(12.5px * var(--fs,1));padding:40px 14px}
 .prog-track{height:6px;background:rgba(127,127,127,.18);border-radius:3px;margin:9px 0;overflow:hidden}
 .prog-fill{height:100%;background:var(--primary);width:0%;border-radius:3px;transition:width .2s}
-.prog-fill.indet{width:32% !important;animation:wfSlide 1.05s ease-in-out infinite}
+.prog-fill.indet{width:32% !important;animation:dhSlide 1.05s ease-in-out infinite}
 .idx-actions{display:flex;gap:8px;margin-top:12px}
 .hint{font-size:calc(11.5px * var(--fs,1));color:var(--muted);line-height:1.65}
 .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(20px);
@@ -538,7 +538,7 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
 <body>
 
 <div class="titlebar" id="titlebar">
-  <div class="brand">WF</div>
+  <div class="brand">DocHunt</div>
   <div class="titlebar-spacer"></div>
   <div class="title-stat" id="headerStat">正在载入…</div>
   <button class="theme-btn" id="btnTheme" title="切换外观" style="margin-right:8px">
@@ -729,7 +729,7 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
           <div class="s-row" style="margin-top:10px;margin-bottom:10px">
             <div>
               <div class="s-label">开机自动启动</div>
-              <div class="s-desc">登录 Windows 后自动启动 WF 并最小化到系统托盘，不弹出主窗口</div>
+              <div class="s-desc">登录 Windows 后自动启动 DocHunt 并最小化到系统托盘，不弹出主窗口</div>
             </div>
             <label class="switch" title="开启 / 关闭开机自动启动">
               <input type="checkbox" id="setAutoStart">
@@ -812,9 +812,9 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
         </section>
 
         <section class="spane" id="pane-about">
-          <div class="s-title">关于 WF</div>
-          <div class="s-about">WF 本地文档搜索 · 轻量离线全文检索工具。索引引擎为 SQLite FTS5（trigram 分词），支持 PDF、Word、Excel、PPT、EPUB、纯文本 / 代码等 50+ 种格式，支持中文关键词、多词搜索（空格分隔，同时包含）、拼音检索、命中上下文预览与多处命中跳转。所有数据仅保存在本机，不联网、不上传。</div>
-          <div style="margin-top:8px;font-size:calc(12px * var(--fs,1));color:var(--muted)">当前版本：v1.1.1</div>
+          <div class="s-title">关于 DocHunt</div>
+          <div class="s-about">DocHunt 本地文档搜索 · 轻量离线全文检索工具。索引引擎为 SQLite FTS5（trigram 分词），支持 PDF、Word、Excel、PPT、EPUB、纯文本 / 代码等 50+ 种格式，支持中文关键词、多词搜索（空格分隔，同时包含）、拼音检索、命中上下文预览与多处命中跳转。所有数据仅保存在本机，不联网、不上传。</div>
+          <div style="margin-top:8px;font-size:calc(12px * var(--fs,1));color:var(--muted)">当前版本：v1.2.0</div>
           <div class="s-title">快捷键</div>
           <div class="kbd-list">
             <div class="kbd-row"><span>聚焦搜索框</span><span><kbd>Ctrl</kbd> + <kbd>F</kbd></span></div>
@@ -878,7 +878,7 @@ let indexedFolders = [];   // 已加入索引的文件夹路径（侧栏 / 选�
 
 // ---------- 搜索历史 ----------
 function getHistory(){
-  try{ return JSON.parse(localStorage.getItem('wf_history')||'[]'); }catch(e){ return []; }
+  try{ return JSON.parse(localStorage.getItem('dochunt_history')||'[]'); }catch(e){ return []; }
 }
 function addHistory(kw){
   if(!kw) return;
@@ -886,7 +886,7 @@ function addHistory(kw){
   let h = getHistory().filter(x=>x!==kw);
   h.unshift(kw);
   h = h.slice(0,20);
-  localStorage.setItem('wf_history', JSON.stringify(h));
+  localStorage.setItem('dochunt_history', JSON.stringify(h));
   renderHistory();
 }
 function renderHistory(){
@@ -899,14 +899,14 @@ function renderHistory(){
     </div>`).join('');
 }
 function useHistory(k){ $('q').value = k; $('history').classList.remove('show'); doSearch(true); $('q').focus(); }
-$('historyClear').onclick = ()=>{ localStorage.removeItem('wf_history'); renderHistory(); toast('搜索历史已清除'); };
+$('historyClear').onclick = ()=>{ localStorage.removeItem('dochunt_history'); renderHistory(); toast('搜索历史已清除'); };
 $('q').onfocus = ()=>{ if(appSettings.show_history !== false && getHistory().length) $('history').classList.add('show'); };
 document.addEventListener('click', e=>{
   if(!e.target.closest('.search-wrap')) $('history').classList.remove('show');
 });
 
 // ---------- 主题切换 ----------
-let themeMode = localStorage.getItem('wf_theme') || 'auto';
+let themeMode = localStorage.getItem('dochunt_theme') || 'auto';
 function applyTheme(){
   const systemDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
   const dark = themeMode==='dark' || (themeMode==='auto' && systemDark);
@@ -952,7 +952,7 @@ const ACCENTS = {
 function applyFontSize(){
   const v = FONT_SIZES[appSettings.font_size] || 1;
   document.documentElement.style.setProperty('--fs', String(v));
-  if(window.__wfSelectRefresh) window.__wfSelectRefresh();
+  if(window.__dhSelectRefresh) window.__dhSelectRefresh();
 }
 function applyAccent(){
   const a = ACCENTS[appSettings.accent] || ACCENTS.blue;
@@ -982,7 +982,7 @@ function setAccent(key){
 $('btnTheme').onclick = ()=>{
   const order=['auto','light','dark'];
   themeMode = order[(order.indexOf(themeMode)+1)%3];
-  localStorage.setItem('wf_theme', themeMode);
+  localStorage.setItem('dochunt_theme', themeMode);
   applyTheme();
   toast('外观：'+({auto:'跟随系统',light:'浅色',dark:'深色'}[themeMode]));
 };
@@ -1001,7 +1001,7 @@ $('btnExport').onclick = async ()=>{
     const blob = await r.blob();
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'WF_search_'+kw.replace(/[\\/:*?"<>|]/g,'_')+'.csv';
+    a.download = 'DocHunt_search_'+kw.replace(/[\\/:*?"<>|]/g,'_')+'.csv';
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(a.href);
     toast('导出完成');
@@ -1641,7 +1641,7 @@ async function refreshStats(){
 }
 
 // ---------- 默认搜索文件类型（设置项） ----------
-const TYPE_KEY = 'wf_default_types';   // 存扩展名逗号串，空串表示「全部类型」
+const TYPE_KEY = 'dochunt_default_types';   // 存扩展名逗号串，空串表示「全部类型」
 const TYPE_CATS = [
   {label:'全部', ext:''},
   {label:'PDF', ext:'.pdf', ft:'ft-pdf'},
@@ -1653,7 +1653,7 @@ const TYPE_CATS = [
 let appSettings = {default_ext: localStorage.getItem(TYPE_KEY) || '', default_sort: 'relevance', page_size: 60, show_history: true, font_size: 'normal', accent: 'blue', close_action: 'tray', auto_start: false, result_view: 'list'};
 (function(){
   try{
-    const c = JSON.parse(localStorage.getItem('wf_settings_cache') || 'null');
+    const c = JSON.parse(localStorage.getItem('dochunt_settings_cache') || 'null');
     if(c && typeof c === 'object'){
       if(['relevance','mtime','name'].includes(c.default_sort)) appSettings.default_sort = c.default_sort;
       if([30,60,100].includes(+c.page_size)) appSettings.page_size = +c.page_size;
@@ -1670,7 +1670,7 @@ function getDefaultTypes(){ return appSettings.default_ext || ''; }
 function saveSettings(patch){
   Object.assign(appSettings, patch);
   localStorage.setItem(TYPE_KEY, appSettings.default_ext || '');
-  try{ localStorage.setItem('wf_settings_cache', JSON.stringify(appSettings)); }catch(e){}
+  try{ localStorage.setItem('dochunt_settings_cache', JSON.stringify(appSettings)); }catch(e){}
   fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
     body:JSON.stringify({default_ext: appSettings.default_ext || '',
       default_sort: appSettings.default_sort, page_size: appSettings.page_size,
@@ -1700,7 +1700,7 @@ function applyServerSettings(s, trigger){
   if(typeof s.auto_start === 'boolean') appSettings.auto_start = s.auto_start;
   if(VIEWS.some(x=>x.key===s.result_view)) appSettings.result_view = s.result_view;
   localStorage.setItem(TYPE_KEY, appSettings.default_ext);
-  try{ localStorage.setItem('wf_settings_cache', JSON.stringify(appSettings)); }catch(e){}
+  try{ localStorage.setItem('dochunt_settings_cache', JSON.stringify(appSettings)); }catch(e){}
   const sortEl = $('sort'), limitEl = $('limit');
   let changed = false;
   if(sortEl.value !== appSettings.default_sort){ sortEl.value = appSettings.default_sort; changed = true; }
@@ -1813,7 +1813,7 @@ document.querySelectorAll('#settingsTabs .stab').forEach(b=>{ b.onclick = ()=>sw
 document.querySelectorAll('#setThemeSeg button').forEach(b=>{
   b.onclick = ()=>{
     themeMode = b.dataset.theme;
-    localStorage.setItem('wf_theme', themeMode);
+    localStorage.setItem('dochunt_theme', themeMode);
     applyTheme();
     syncSettingsUI();
     toast('外观：'+({auto:'跟随系统',light:'浅色',dark:'深色'}[themeMode]));
@@ -1844,7 +1844,7 @@ $('setLimit').onchange = ()=>{
   if($('q').value.trim()) doSearch(true);
 };
 $('setClearHistory').onclick = ()=>{
-  localStorage.removeItem('wf_history');
+  localStorage.removeItem('dochunt_history');
   renderHistory();
   toast('搜索历史已清除');
 };
@@ -1949,28 +1949,28 @@ document.querySelectorAll('.rz').forEach(el=>{
 
 // ===== 自定义下拉框：把原生 select 包装成 macOS 风格圆角浮层菜单 =====
 // 原生 select 仍保留在 DOM 中（视觉隐藏），原有代码读写 .value 或监听 change 均照常工作
-const WF_SELECTS = [];
+const DH_SELECTS = [];
 function closeAllSelects(except){
-  WF_SELECTS.forEach(x=>{ if(x.wrap !== except) x.close(); });
+  DH_SELECTS.forEach(x=>{ if(x.wrap !== except) x.close(); });
 }
 function initCustomSelects(){
   document.querySelectorAll('select.f-select').forEach(sel=>{
-    if(sel.dataset.wfCustom) return;
-    sel.dataset.wfCustom = '1';
+    if(sel.dataset.dhCustom) return;
+    sel.dataset.dhCustom = '1';
     const wide = sel.classList.contains('wide');
 
     const wrap = document.createElement('div');
-    wrap.className = 'wf-select' + (wide ? ' wide' : '');
+    wrap.className = 'dh-select' + (wide ? ' wide' : '');
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.className = 'wf-select-btn';
+    btn.type = 'button'; btn.className = 'dh-select-btn';
     btn.setAttribute('aria-haspopup','listbox'); btn.setAttribute('aria-expanded','false');
-    btn.innerHTML = '<span class="wf-select-label"></span><svg class="wf-select-arrow" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
-    const label = btn.querySelector('.wf-select-label');
+    btn.innerHTML = '<span class="dh-select-label"></span><svg class="dh-select-arrow" viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+    const label = btn.querySelector('.dh-select-label');
     const menu = document.createElement('div');
-    menu.className = 'wf-select-menu'; menu.setAttribute('role','listbox');
+    menu.className = 'dh-select-menu'; menu.setAttribute('role','listbox');
 
     // 原生 select 移入 wrapper 并隐藏
-    sel.classList.add('wf-native');
+    sel.classList.add('dh-native');
     sel.setAttribute('tabindex','-1');
     sel.setAttribute('aria-hidden','true');
     sel.parentNode.insertBefore(wrap, sel);
@@ -1985,7 +1985,7 @@ function initCustomSelects(){
       menu.innerHTML = '';
       opts().forEach((o, i)=>{
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'wf-select-opt'; b.dataset.value = o.value;
+        b.type = 'button'; b.className = 'dh-select-opt'; b.dataset.value = o.value;
         b.setAttribute('role','option');
         b.innerHTML = '<span class="opt-label"></span><svg viewBox="0 0 24 24" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
         b.querySelector('.opt-label').textContent = o.textContent.trim();
@@ -2085,16 +2085,16 @@ function initCustomSelects(){
 
     buildMenu();
     sync();
-    WF_SELECTS.push({wrap, sel, close, refresh:refreshWidth});
+    DH_SELECTS.push({wrap, sel, close, refresh:refreshWidth});
   });
 }
-window.__wfSelectRefresh = ()=>WF_SELECTS.forEach(x=>x.refresh());
+window.__dhSelectRefresh = ()=>DH_SELECTS.forEach(x=>x.refresh());
 document.addEventListener('click', e=>{
-  WF_SELECTS.forEach(x=>{ if(x.wrap.classList.contains('open') && !x.wrap.contains(e.target)) x.close(); });
+  DH_SELECTS.forEach(x=>{ if(x.wrap.classList.contains('open') && !x.wrap.contains(e.target)) x.close(); });
 });
 window.addEventListener('resize', ()=>closeAllSelects());
 window.addEventListener('scroll', e=>{
-  if(e.target && e.target.closest && e.target.closest('.wf-select-menu')) return;
+  if(e.target && e.target.closest && e.target.closest('.dh-select-menu')) return;
   closeAllSelects();
 }, true);
 

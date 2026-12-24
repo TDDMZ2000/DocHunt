@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""WF - 桌面窗口版入口
+"""DocHunt - 桌面窗口版入口
 后台线程启动本地 HTTP 服务，用系统原生 WebView2 窗口加载界面。
 无边框窗口 + 自绘标题栏（右上角最小化 / 最大化 / 关闭）。
 关闭按钮行为可在设置中选择：最小化到系统托盘（默认，后台继续运行）或直接退出软件。
@@ -24,10 +24,10 @@ _LOADED_EVT = threading.Event()   # 页面加载完成事件（托盘图标等�
 
 
 def _trace(msg):
-    """可选启动耗时追踪：写入 %TEMP%\\wf_start.log，不影响正常运行。"""
+    """可选启动耗时追踪：写入 %TEMP%\\dochunt_start.log，不影响正常运行。"""
     try:
         import tempfile
-        p = os.path.join(tempfile.gettempdir(), 'wf_start.log')
+        p = os.path.join(tempfile.gettempdir(), 'dochunt_start.log')
         with open(p, 'a', encoding='utf-8') as f:
             f.write('%.3f  %s\n' % (time.time() - _T0, msg))
     except Exception:
@@ -37,7 +37,7 @@ def _trace(msg):
 def _log_error(msg):
     try:
         import tempfile
-        p = os.path.join(tempfile.gettempdir(), 'wf_error.log')
+        p = os.path.join(tempfile.gettempdir(), 'dochunt_error.log')
         with open(p, 'a', encoding='utf-8') as f:
             f.write('[%s] %s\n' % (time.strftime('%Y-%m-%d %H:%M:%S'), msg))
     except Exception:
@@ -48,7 +48,7 @@ _SINGLE_MUTEX = None    # 单实例互斥体句柄（进程存活期间保持，
 
 
 def _acquire_single_mutex():
-    """获取单实例命名互斥体；已有 WF 实例时返回 None。非 Windows 直接放行。"""
+    """获取单实例命名互斥体；已有 DocHunt 实例时返回 None。非 Windows 直接放行。"""
     global _SINGLE_MUTEX
     if os.name != 'nt':
         return True
@@ -59,7 +59,7 @@ def _acquire_single_mutex():
         kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
         kernel32.CreateMutexW.restype = ctypes.c_void_p
         kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
-        handle = kernel32.CreateMutexW(None, False, 'Local\\WF_LocalDocSearch_SingleInstance')
+        handle = kernel32.CreateMutexW(None, False, 'Local\\DocHunt_SingleInstance')
         if not handle:
             return True                     # 创建失败时不阻止启动
         if ctypes.get_last_error() == 183:  # ERROR_ALREADY_EXISTS：已有实例
@@ -80,7 +80,7 @@ def _local_opener():
 
 
 def _ping_existing(port, timeout=1.2):
-    """探测端口上是否已有服务。返回 ('wf', info) / ('other', None) / (None, None)。
+    """探测端口上是否已有服务。返回 ('dochunt', info) / ('other', None) / (None, None)。
     先用短超时 TCP 连接快速判断端口是否有人监听（正常启动时没人监听，可立即返回，不必等 HTTP 超时）。"""
     import socket
     try:
@@ -94,15 +94,15 @@ def _ping_existing(port, timeout=1.2):
         req = urllib.request.Request(url, headers={'Connection': 'close'})
         with _local_opener().open(req, timeout=timeout) as r:
             data = json.loads(r.read().decode('utf-8', errors='ignore'))
-        if isinstance(data, dict) and data.get('app') == 'wf-local-search':
-            return 'wf', data
+        if isinstance(data, dict) and data.get('app') == 'dochunt-local-search':
+            return 'dochunt', data
         return 'other', None
     except Exception:
         return 'other', None
 
 
 def _activate_existing(port):
-    """调用已有 WF 实例的 /api/activate 唤起其主窗口（从托盘/最小化恢复）。"""
+    """调用已有 DocHunt 实例的 /api/activate 唤起其主窗口（从托盘/最小化恢复）。"""
     try:
         import urllib.request
         req = urllib.request.Request(
@@ -202,7 +202,7 @@ def _hide_to_tray():
         _run_on_ui(form, lambda: form.Hide())
         if _TRAY is not None:
             _run_on_ui(form, lambda: _TRAY.show_balloon(
-                'WF 仍在后台运行', '单击托盘图标可重新打开窗口；右键图标可退出软件。'))
+                'DocHunt 仍在后台运行', '单击托盘图标可重新打开窗口；右键图标可退出软件。'))
         _trace('window hidden to tray')
         return True
     except Exception:
@@ -247,7 +247,7 @@ def _on_window_closing():
                 _run_on_ui(form, lambda: form.Hide())
         if _TRAY is not None:
             try:
-                _TRAY.show_balloon('WF 仍在后台运行', '单击托盘图标可重新打开窗口；右键图标可退出软件。')
+                _TRAY.show_balloon('DocHunt 仍在后台运行', '单击托盘图标可重新打开窗口；右键图标可退出软件。')
             except Exception:
                 pass
         _trace('close intercepted -> hidden to tray')
@@ -261,10 +261,10 @@ def _setup_tray_when_ready(win):
     """等窗口实例就绪后在 UI 线程创建托盘图标（webview.start 的回调线程中执行）。"""
     global _TRAY
     try:
-        import webview.platforms.winforms as wf
+        from webview.platforms import winforms
         form = None
         for _ in range(200):          # 最多等 10 秒
-            form = wf.BrowserView.instances.get(win.uid)
+            form = winforms.BrowserView.instances.get(win.uid)
             if form is not None:
                 break
             time.sleep(0.05)
@@ -277,14 +277,14 @@ def _setup_tray_when_ready(win):
         _LOADED_EVT.wait(2.5)
 
         from tray import TrayIcon
-        icon_path = os.path.join(config.RES_DIR, 'wf_app.ico')
+        icon_path = os.path.join(config.RES_DIR, 'dochunt.ico')
         made = {}
 
         def _make():
             try:
                 made['tray'] = TrayIcon(
                     icon_path,
-                    'WF 本地文档搜索',
+                    'DocHunt 本地文档搜索',
                     on_open=_show_main_window,
                     on_exit=lambda: threading.Thread(target=_quit_app, daemon=True).start(),
                 )
@@ -519,25 +519,25 @@ def main():
     _trace('main enter (desktop.py imported)')
     auto_start = any(a in ('--autostart', '--minimized', '--tray') for a in sys.argv[1:])
 
-    # 单实例保护：已有 WF 在运行（含最小化到托盘 / 正在启动）时唤起其窗口后退出，
+    # 单实例保护：已有 DocHunt 在运行（含最小化到托盘 / 正在启动）时唤起其窗口后退出，
     # 避免重复双击快捷方式启动多个实例争抢 8765 端口。
     if not _acquire_single_mutex():
         for _ in range(20):
             state, _info = _ping_existing(config.PORT, timeout=0.6)
-            if state == 'wf':
+            if state == 'dochunt':
                 _activate_existing(config.PORT)
                 _trace('existing instance activated, exit')
                 return
             time.sleep(0.15)
-        _show_error_box('WF 已在运行', 'WF 已经在运行（可能正在启动中），请稍候查看窗口或系统托盘。')
+        _show_error_box('DocHunt 已在运行', 'DocHunt 已经在运行（可能正在启动中），请稍候查看窗口或系统托盘。')
         return
     state, _info = _ping_existing(config.PORT)
-    if state == 'wf':
+    if state == 'dochunt':
         _activate_existing(config.PORT)
-        _trace('existing WF detected, activated, exit')
+        _trace('existing DocHunt detected, activated, exit')
         return
     if state == 'other':
-        _show_error_box('WF 无法启动', '端口 %d 已被其他程序占用，WF 无法启动。\n\n'
+        _show_error_box('DocHunt 无法启动', '端口 %d 已被其他程序占用，DocHunt 无法启动。\n\n'
                         '请关闭占用该端口的程序后重试，或修改 config.py 中的 PORT。' % config.PORT)
         _trace('port occupied by other app, exit')
         return
@@ -569,17 +569,17 @@ def main():
             server_box['server'] = start_server()
         except OSError as e:
             state, _info = _ping_existing(config.PORT, timeout=2.0)
-            if state == 'wf':
+            if state == 'dochunt':
                 _activate_existing(config.PORT)
-                _trace('bind failed but existing WF found, activated, exit')
+                _trace('bind failed but existing DocHunt found, activated, exit')
             else:
-                _show_error_box('WF 无法启动', '端口 %d 已被其他程序占用，WF 无法启动。\n\n'
+                _show_error_box('DocHunt 无法启动', '端口 %d 已被其他程序占用，DocHunt 无法启动。\n\n'
                                 '请关闭占用该端口的程序后重试，或修改 config.py 中的 PORT。\n\n'
                                 '错误信息：%s' % (config.PORT, e))
                 _trace('bind failed: %s' % e)
             _hard_exit()
             return
-        # 注册「唤起主窗口」回调：重复启动 WF 时新进程会调用 /api/activate
+        # 注册「唤起主窗口」回调：重复启动 DocHunt 时新进程会调用 /api/activate
         try:
             import app as _app
             _app.set_activate_callback(_show_main_window)
@@ -625,7 +625,7 @@ def main():
     try:
         api = WindowApi()
         win = webview.create_window(
-            'WF',
+            'DocHunt',
             url,
             width=1280,
             height=820,
@@ -650,7 +650,7 @@ def main():
             args=(win,),
             private_mode=False,
             storage_path=webview_data,
-            icon=os.path.join(config.RES_DIR, 'wf_app.ico'),
+            icon=os.path.join(config.RES_DIR, 'dochunt.ico'),
         )
         _trace('webview exited')
     except Exception:

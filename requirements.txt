@@ -1,4 +1,4 @@
-# WF 运行依赖（Python 3.10+，推荐 3.12 ~ 3.14，Windows 10/11 64 位）
+# DocHunt 运行依赖（Python 3.10+，推荐 3.12 ~ 3.14，Windows 10/11 64 位）
 pywebview>=6.0          # 桌面窗口（Windows 上使用 WebView2 后端，依赖 pythonnet / clr_loader）
 pymupdf>=1.24           # PDF 正文提取
 python-docx>=1.1        # Word (.docx) 解析

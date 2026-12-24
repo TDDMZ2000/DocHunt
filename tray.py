@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Windows 系统托盘图标（WinForms NotifyIcon）。
-需在 UI 线程创建；左键单击回调 on_open，右键菜单提供「打开 WF」「退出 WF」。
+需在 UI 线程创建；左键单击回调 on_open，右键菜单提供「打开 DocHunt」「退出 DocHunt」。
 """
 import os
 
@@ -22,9 +22,9 @@ class TrayIcon:
 
         # 右键菜单
         self._menu = ContextMenuStrip()
-        item_open = ToolStripMenuItem('打开 WF')
+        item_open = ToolStripMenuItem('打开 DocHunt')
         item_open.Click += self._handle_menu_open
-        item_exit = ToolStripMenuItem('退出 WF')
+        item_exit = ToolStripMenuItem('退出 DocHunt')
         item_exit.Click += self._handle_menu_exit
         self._menu.Items.Add(item_open)
         self._menu.Items.Add(ToolStripSeparator())
@@ -36,7 +36,7 @@ class TrayIcon:
             self.notify.Icon = Icon(icon_path) if icon_path and os.path.isfile(icon_path) else SystemIcons.Application
         except Exception:
             self.notify.Icon = SystemIcons.Application
-        self.notify.Text = (title or 'WF')[:63]
+        self.notify.Text = (title or 'DocHunt')[:63]
         self.notify.ContextMenuStrip = self._menu
         self.notify.MouseClick += self._handle_mouse_click
         self.notify.Visible = True

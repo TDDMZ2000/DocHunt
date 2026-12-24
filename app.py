@@ -17,8 +17,8 @@ import indexer
 import search
 import autostart
 
-# 实例标识（用于单实例检测：新启动的进程先探测端口上是否已是 WF）
-APP_ID = 'wf-local-search'
+# 实例标识（用于单实例检测：新启动的进程先探测端口上是否已是 DocHunt）
+APP_ID = 'dochunt-local-search'
 _activate_cb = None
 
 
@@ -265,7 +265,7 @@ class Handler(BaseHTTPRequestHandler):
             self._send_file(os.path.join(config.WEB_DIR, 'index.html'),
                             'text/html; charset=utf-8')
         elif path == '/api/ping':
-            # 单实例探测：新启动的 WF 通过它判断端口上是否已有 WF 在运行
+            # 单实例探测：新启动的 DocHunt 通过它判断端口上是否已有 DocHunt 在运行
             self._send_json({'ok': True, 'app': APP_ID, 'pid': os.getpid()})
         elif path == '/api/search':
             kw = qs.get('q', [''])[0]
@@ -303,7 +303,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(200)
                 self.send_header('Content-Type', 'text/csv; charset=utf-8')
                 self.send_header('Content-Disposition',
-                                 'attachment; filename="WF_search_results.csv"')
+                                 'attachment; filename="DocHunt_search_results.csv"')
                 self.send_header('Content-Length', str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
@@ -369,7 +369,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._send_json({'error': str(e)})
 
         elif path == '/favicon.ico':
-            self._send_file(os.path.join(config.RES_DIR, 'wf_app.ico'), 'image/x-icon')
+            self._send_file(os.path.join(config.RES_DIR, 'dochunt.ico'), 'image/x-icon')
 
         elif path.startswith('/fonts/'):
             # 内置字体静态资源（本地 woff2 / css），限制在 web/fonts 目录内，防止路径穿越
@@ -398,7 +398,7 @@ class Handler(BaseHTTPRequestHandler):
             data = {}
 
         if path == '/api/activate':
-            # 唤起已有 WF 窗口（重复双击快捷方式时由新进程调用）
+            # 唤起已有 DocHunt 窗口（重复双击快捷方式时由新进程调用）
             ok = False
             if _activate_cb is not None:
                 try:
@@ -467,14 +467,14 @@ def main():
     try:
         server = ThreadingHTTPServer(('127.0.0.1', config.PORT), Handler)
     except OSError as e:
-        # 端口被占用：若已是 WF 在运行则直接打开浏览器；否则给出明确提示
+        # 端口被占用：若已是 DocHunt 在运行则直接打开浏览器；否则给出明确提示
         try:
             import urllib.request
             _opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))   # 绕过系统代理
             with _opener.open(url + '/api/ping', timeout=1.5) as r:
                 info = json.loads(r.read().decode('utf-8', errors='ignore'))
             if isinstance(info, dict) and info.get('app') == APP_ID:
-                print('WF 已在运行，正在打开浏览器：' + url)
+                print('DocHunt 已在运行，正在打开浏览器：' + url)
                 webbrowser.open(url)
                 return
         except Exception:
