@@ -119,7 +119,7 @@ button{cursor:pointer}
 .filters{display:flex;gap:8px;margin-top:11px;align-items:center;flex-wrap:wrap}
 .seg{display:inline-flex;flex-shrink:0;background:var(--card);border:1px solid var(--border);border-radius:9px;padding:2px}
 .seg button{border:none;background:transparent;color:var(--muted);font-size:calc(12px * var(--fs,1));padding:5px 12px;
-  border-radius:7px;transition:all .12s;white-space:nowrap}
+  border-radius:7px;transition:all .12s;white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .seg button.active{background:var(--primary);color:#fff}
 .f-label{font-size:calc(12px * var(--fs,1));color:var(--muted);margin-left:6px}
 .f-input{height:30px;border:1px solid var(--border);border-radius:9px;background:var(--card);
@@ -196,20 +196,38 @@ select.f-select.wf-native{position:absolute!important;width:1px!important;height
 .card:hover{transform:translateY(-1px);box-shadow:0 3px 8px rgba(0,0,0,.06),0 10px 28px rgba(0,0,0,.07);
   border-color:rgba(0,0,0,.14)}
 .card-head{display:flex;align-items:center;gap:10px}
-.file-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;
-  flex-shrink:0;background:var(--primary-light)}
-.file-icon svg{width:17px;height:17px;stroke:var(--primary)}
+/* ===== 文件类型配色：彩色图标块 + 彩色类型标签，一眼区分 PDF / Word / Excel / PPT / 文本 / 电子书 ===== */
+.ft-pdf{--ft:#e5484d;--ft-soft:rgba(229,72,77,.13);--ft-solid:#e5484d}
+.ft-word{--ft:#2b6fe0;--ft-soft:rgba(43,111,224,.13);--ft-solid:#2b6fe0}
+.ft-excel{--ft:#1f9254;--ft-soft:rgba(31,146,84,.13);--ft-solid:#1f9254}
+.ft-ppt{--ft:#e0661b;--ft-soft:rgba(224,102,27,.13);--ft-solid:#e0661b}
+.ft-ebook{--ft:#7d4cdb;--ft-soft:rgba(125,76,219,.13);--ft-solid:#7d4cdb}
+.ft-txt{--ft:#64748b;--ft-soft:rgba(100,116,139,.14);--ft-solid:#7b8794}
+.ft-other{--ft:#8a94a3;--ft-soft:rgba(138,148,163,.14);--ft-solid:#8a94a3}
+html[data-theme="dark"] .ft-pdf{--ft:#ff7378;--ft-soft:rgba(255,115,120,.18)}
+html[data-theme="dark"] .ft-word{--ft:#6aa6ff;--ft-soft:rgba(106,166,255,.18)}
+html[data-theme="dark"] .ft-excel{--ft:#4cc27e;--ft-soft:rgba(76,194,126,.18)}
+html[data-theme="dark"] .ft-ppt{--ft:#ff9b5c;--ft-soft:rgba(255,155,92,.18)}
+html[data-theme="dark"] .ft-ebook{--ft:#b18cff;--ft-soft:rgba(177,140,255,.18)}
+html[data-theme="dark"] .ft-txt{--ft:#9aa8bb;--ft-soft:rgba(154,168,187,.16)}
+html[data-theme="dark"] .ft-other{--ft:#9aa8bb;--ft-soft:rgba(154,168,187,.16)}
+.ft-dot{width:8px;height:8px;border-radius:50%;background:var(--ft-solid,#9aa3af);display:inline-block;flex-shrink:0}
+.file-icon{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  flex-shrink:0;background:var(--ft-solid,var(--primary-light));color:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.file-icon svg{width:18px;height:18px;stroke:currentColor}
+.ft-mark{font-weight:800;font-size:15px;line-height:1;letter-spacing:-.3px;font-family:"Segoe UI","Noto Sans SC",sans-serif}
+.ft-mark.sm{font-size:9.5px;letter-spacing:.2px}
 .fname{font-weight:600;font-size:calc(14px * var(--fs,1));color:var(--text);cursor:pointer;flex:1;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fname:hover{color:var(--primary)}
-.ext-tag{font-size:calc(10px * var(--fs,1));padding:3px 8px;border-radius:5px;background:rgba(127,127,127,.12);
-  color:var(--muted);font-weight:600;letter-spacing:.3px}
-.card-path{font-size:calc(11px * var(--fs,1));color:var(--muted);margin-top:6px;padding-left:40px;
+.ext-tag{font-size:calc(10px * var(--fs,1));padding:3px 8px;border-radius:5px;background:var(--ft-soft,rgba(127,127,127,.12));
+  color:var(--ft,var(--muted));font-weight:700;letter-spacing:.3px}
+.card-path{font-size:calc(11px * var(--fs,1));color:var(--muted);margin-top:6px;padding-left:42px;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.snippet{margin-top:10px;margin-left:40px;font-size:calc(12.5px * var(--fs,1));color:var(--text);line-height:1.65;
+.snippet{margin-top:10px;margin-left:42px;font-size:calc(12.5px * var(--fs,1));color:var(--text);line-height:1.65;
   background:rgba(127,127,127,.06);padding:9px 12px;border-radius:10px}
 mark{background:var(--mark);color:var(--mark-text);padding:1px 3px;border-radius:3px;font-weight:600}
-.card-actions{margin-top:11px;margin-left:40px;display:flex;gap:7px}
+.card-actions{margin-top:11px;margin-left:42px;display:flex;gap:7px}
 .act{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);border-radius:8px;
   background:transparent;color:var(--muted);font-size:calc(11.5px * var(--fs,1));padding:5px 10px;transition:all .12s}
 .act:hover{background:var(--primary-light);color:var(--primary);border-color:var(--primary)}
@@ -264,12 +282,16 @@ mark{background:var(--mark);color:var(--mark-text);padding:1px 3px;border-radius
 .rtable .t-name{width:34%}
 .rtable .t-path{width:auto;color:var(--muted);font-size:calc(11.5px * var(--fs,1))}
 .rtable .t-ext{width:64px}
+.rtable td.t-ext{font-weight:700;color:var(--ft,var(--muted))}
 .rtable .t-size{width:84px;text-align:right}
 .rtable th.t-size{text-align:right}
 .rtable .t-time{width:130px}
 .rtable .t-acts{width:92px}
-.rtable .t-ico{display:inline-flex;width:18px;height:18px;vertical-align:-4px;margin-right:6px;color:var(--primary)}
-.rtable .t-ico svg{width:15px;height:15px}
+.rtable .t-ico{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;
+  background:var(--ft-solid,var(--primary-light));color:#fff;vertical-align:-5px;margin-right:7px}
+.rtable .t-ico .ft-mark{font-size:11px}
+.rtable .t-ico .ft-mark.sm{font-size:6.5px;letter-spacing:0}
+.rtable .t-ico svg{width:13px;height:13px;stroke:currentColor}
 .rtable .t-fn{display:inline-block;max-width:calc(100% - 28px);vertical-align:middle;font-weight:600;
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .th-sort{cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:3px}
@@ -282,7 +304,10 @@ mark{background:var(--mark);color:var(--mark-text);padding:1px 3px;border-radius
   box-shadow:var(--shadow);transition:transform .15s,box-shadow .15s,border-color .15s}
 .tile:hover{transform:translateY(-2px);box-shadow:0 3px 8px rgba(0,0,0,.06),0 10px 28px rgba(0,0,0,.07);border-color:rgba(0,0,0,.14)}
 .tile .file-icon{width:46px;height:46px;border-radius:12px}
+.tile .file-icon .ft-mark{font-size:22px}
+.tile .file-icon .ft-mark.sm{font-size:13.5px;letter-spacing:.3px}
 .tile .file-icon svg{width:25px;height:25px}
+.tile-ext{color:var(--ft,var(--muted));font-weight:700}
 .tile-name{font-size:calc(12.5px * var(--fs,1));font-weight:600;color:var(--text);line-height:1.35;max-width:100%;
   display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;word-break:break-all}
 .tile:hover .tile-name{color:var(--primary)}
@@ -581,11 +606,11 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
       <div class="filters">
         <div class="seg" id="typeSeg">
           <button class="active" data-ext="">全部</button>
-          <button data-ext=".pdf">PDF</button>
-          <button data-ext=".docx">Word</button>
-          <button data-ext=".xlsx">Excel</button>
-          <button data-ext=".pptx">PPT</button>
-          <button data-ext=".txt,.md">文本</button>
+          <button data-ext=".pdf"><i class="ft-dot ft-pdf"></i>PDF</button>
+          <button data-ext=".docx"><i class="ft-dot ft-word"></i>Word</button>
+          <button data-ext=".xlsx"><i class="ft-dot ft-excel"></i>Excel</button>
+          <button data-ext=".pptx"><i class="ft-dot ft-ppt"></i>PPT</button>
+          <button data-ext=".txt,.md"><i class="ft-dot ft-txt"></i>文本</button>
         </div>
         <label class="f-label">路径</label>
         <input class="f-input path" id="folder" placeholder="筛选文件夹（可选）">
@@ -789,7 +814,7 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
         <section class="spane" id="pane-about">
           <div class="s-title">关于 WF</div>
           <div class="s-about">WF 本地文档搜索 · 轻量离线全文检索工具。索引引擎为 SQLite FTS5（trigram 分词），支持 PDF、Word、Excel、PPT、EPUB、纯文本 / 代码等 50+ 种格式，支持中文关键词、多词搜索（空格分隔，同时包含）、拼音检索、命中上下文预览与多处命中跳转。所有数据仅保存在本机，不联网、不上传。</div>
-          <div style="margin-top:8px;font-size:calc(12px * var(--fs,1));color:var(--muted)">当前版本：v1.0.1</div>
+          <div style="margin-top:8px;font-size:calc(12px * var(--fs,1));color:var(--muted)">当前版本：v1.1.0</div>
           <div class="s-title">快捷键</div>
           <div class="kbd-list">
             <div class="kbd-row"><span>聚焦搜索框</span><span><kbd>Ctrl</kbd> + <kbd>F</kbd></span></div>
@@ -1024,14 +1049,23 @@ function fmtTime(ts){
 function esc(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
 function escAttr(s){return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 
-function iconFor(ext){
-  const c='currentColor';
-  if(ext==='.pdf') return '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.8"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><path d="M14 2v6h6"/></svg>';
-  if(ext==='.docx') return '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>';
-  if(ext==='.xlsx') return '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.8"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M10 3v18"/></svg>';
-  if(ext==='.pptx') return '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>';
-  return '<svg viewBox="0 0 24 24" fill="none" stroke="'+c+'" stroke-width="1.8"><path d="M6 3h8l5 5v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v5h5"/></svg>';
+// 文件类型 → 配色类名（CSS 变量 --ft / --ft-soft / --ft-solid）与图标字母
+function ftClass(ext){
+  const e = String(ext||'').toLowerCase();
+  if(e==='.pdf') return 'ft-pdf';
+  if(e==='.doc'||e==='.docx'||e==='.rtf'||e==='.odt'||e==='.wps') return 'ft-word';
+  if(e==='.xls'||e==='.xlsx'||e==='.csv'||e==='.tsv'||e==='.ods') return 'ft-excel';
+  if(e==='.ppt'||e==='.pptx'||e==='.odp') return 'ft-ppt';
+  if(e==='.epub'||e==='.mobi'||e==='.azw3') return 'ft-ebook';
+  if(e==='.txt'||e==='.md'||e==='.markdown') return 'ft-txt';
+  return 'ft-other';
 }
+function ftMark(ext){
+  const m = {'ft-pdf':'PDF','ft-word':'W','ft-excel':'X','ft-ppt':'P','ft-ebook':'E','ft-txt':'T'}[ftClass(ext)] || '';
+  if(!m) return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3h8l5 5v13a1 1 0 01-1 1H6a1 1 0 01-1-1V4a1 1 0 011-1z"/><path d="M14 3v5h5"/></svg>';
+  return '<span class="ft-mark' + (m.length>1?' sm':'') + '">' + m + '</span>';
+}
+function ftLabel(ext){ return esc(String(ext||'.txt').replace('.','').toUpperCase()); }
 
 function selectScope(path){
   currentScope = path;
@@ -1211,9 +1245,9 @@ function cardHtml(r){
   return `
     <div class="card" onclick="cardClick(event,'${encodeURIComponent(r.path)}')">
       <div class="card-head">
-        <div class="file-icon">${iconFor(r.ext)}</div>
+        <div class="file-icon ${ftClass(r.ext)}">${ftMark(r.ext)}</div>
         <span class="fname" title="${escAttr(r.name)}">${esc(r.name)}</span>
-        <span class="ext-tag">${esc((r.ext||'.txt').replace('.','').toUpperCase())}</span>
+        <span class="ext-tag ${ftClass(r.ext)}">${ftLabel(r.ext)}</span>
       </div>
       <div class="card-path" title="${escAttr(r.path)}">${esc(r.path)}　·　${fmtSize(r.size)}　·　${fmtTime(r.mtime)}</div>
       ${r.snippet?`<div class="snippet">${r.snippet}</div>`:''}
@@ -1231,9 +1265,9 @@ function tableHtml(rows){
     const p = encodeURIComponent(r.path);
     const snip = plainSnip(r);
     return `<tr onclick="cardClick(event,'${p}')" title="${escAttr(snip || r.name)}">
-      <td class="t-name"><span class="t-ico">${iconFor(r.ext)}</span><span class="t-fn">${esc(r.name)}</span></td>
+      <td class="t-name"><span class="t-ico ${ftClass(r.ext)}">${ftMark(r.ext)}</span><span class="t-fn">${esc(r.name)}</span></td>
       <td class="t-path">${esc(r.path)}</td>
-      <td class="t-ext">${esc((r.ext||'.txt').replace('.','').toUpperCase())}</td>
+      <td class="t-ext ${ftClass(r.ext)}">${ftLabel(r.ext)}</td>
       <td class="t-size">${fmtSize(r.size)}</td>
       <td class="t-time">${fmtTime(r.mtime)}</td>
       <td class="t-acts">${actBtns(r, true)}</td>
@@ -1248,9 +1282,9 @@ function tileHtml(r){
   const snip = plainSnip(r);
   const tip = r.name + '\n' + r.path + (snip ? '\n' + snip : '');
   return `<div class="tile" onclick="cardClick(event,'${p}')" title="${escAttr(tip)}">
-    <div class="file-icon">${iconFor(r.ext)}</div>
+    <div class="file-icon ${ftClass(r.ext)}">${ftMark(r.ext)}</div>
     <div class="tile-name">${esc(r.name)}</div>
-    <div class="tile-meta">${esc((r.ext||'.txt').replace('.','').toUpperCase())} · ${fmtSize(r.size)}</div>
+    <div class="tile-meta"><span class="tile-ext ${ftClass(r.ext)}">${ftLabel(r.ext)}</span> · ${fmtSize(r.size)}</div>
     <div class="tile-acts">${actBtns(r, true)}</div>
   </div>`;
 }
@@ -1610,11 +1644,11 @@ async function refreshStats(){
 const TYPE_KEY = 'wf_default_types';   // 存扩展名逗号串，空串表示「全部类型」
 const TYPE_CATS = [
   {label:'全部', ext:''},
-  {label:'PDF', ext:'.pdf'},
-  {label:'Word', ext:'.docx'},
-  {label:'Excel', ext:'.xlsx'},
-  {label:'PPT', ext:'.pptx'},
-  {label:'文本', ext:'.txt,.md'},
+  {label:'PDF', ext:'.pdf', ft:'ft-pdf'},
+  {label:'Word', ext:'.docx', ft:'ft-word'},
+  {label:'Excel', ext:'.xlsx', ft:'ft-excel'},
+  {label:'PPT', ext:'.pptx', ft:'ft-ppt'},
+  {label:'文本', ext:'.txt,.md', ft:'ft-txt'},
 ];
 let appSettings = {default_ext: localStorage.getItem(TYPE_KEY) || '', default_sort: 'relevance', page_size: 60, show_history: true, font_size: 'normal', accent: 'blue', close_action: 'tray', auto_start: false, result_view: 'list'};
 (function(){
@@ -1723,7 +1757,7 @@ function renderTypePicks(){
   const exts = parseTypeSet(val);
   $('typePicks').innerHTML = TYPE_CATS.map((c, i)=>{
     const on = c.ext ? (!!val && c.ext.split(',').every(e=>exts.includes(e))) : !val;
-    return `<span class="type-pick${on?' on':''}" onclick="toggleTypeCat(${i})">${esc(c.label)}</span>`;
+    return `<span class="type-pick${on?' on':''}" onclick="toggleTypeCat(${i})">${c.ft?`<i class="ft-dot ${c.ft}"></i>`:''}${esc(c.label)}</span>`;
   }).join('');
   if(!val){
     $('typePickHint').textContent = '当前：全部类型。点选具体类型可限定只搜某几类（如只搜 PPT，或同时勾选 Word 和 PPT）；保存后立即生效，主界面顶部按钮仅临时切换。';
