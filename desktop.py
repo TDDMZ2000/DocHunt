@@ -457,6 +457,63 @@ class WindowApi:
             _log_error('窗口缩放失败\n' + traceback.format_exc())
             return False
 
+    def start_drag(self):
+        """按住标题栏拖动窗口（无边框窗口用；前端只在标题栏空白处触发，内容区不再整窗可拖）。
+        阻塞直到松开鼠标左键。最大化状态下不拖动。"""
+        try:
+            if self._maximized:
+                return False
+            import ctypes
+            from ctypes import wintypes
+            import webview
+            from webview.platforms import winforms
+
+            win = webview.windows[0]
+            form = winforms.BrowserView.instances.get(win.uid)
+            if form is None:
+                return False
+
+            user32 = ctypes.windll.user32
+            user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.c_void_p]
+            user32.SetWindowPos.argtypes = [wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+                                            ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+            user32.SetWindowPos.restype = wintypes.BOOL
+            user32.GetAsyncKeyState.restype = ctypes.c_short
+
+            class RECT(ctypes.Structure):
+                _fields_ = [('left', wintypes.LONG), ('top', wintypes.LONG),
+                            ('right', wintypes.LONG), ('bottom', wintypes.LONG)]
+
+            class POINT(ctypes.Structure):
+                _fields_ = [('x', wintypes.LONG), ('y', wintypes.LONG)]
+
+            hwnd = form.Handle.ToInt64()
+            rect = RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(rect))
+            pt = POINT()
+            user32.GetCursorPos(ctypes.byref(pt))
+            x0, y0 = rect.left, rect.top
+            mx0, my0 = pt.x, pt.y
+
+            SWP_NOSIZE = 0x0001
+            SWP_NOZORDER = 0x0004
+            SWP_NOACTIVATE = 0x0010
+            last = None
+            t_end = time.time() + 120
+            while (user32.GetAsyncKeyState(0x01) & 0x8000) and time.time() < t_end:
+                pt = POINT()
+                user32.GetCursorPos(ctypes.byref(pt))
+                cur = (x0 + pt.x - mx0, y0 + pt.y - my0)
+                if cur != last:
+                    user32.SetWindowPos(hwnd, None, int(cur[0]), int(cur[1]), 0, 0,
+                                        SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)
+                    last = cur
+                time.sleep(0.008)
+            return True
+        except Exception:
+            _log_error('窗口拖动失败\n' + traceback.format_exc())
+            return False
+
 
 def main():
     _trace('main enter (desktop.py imported)')
@@ -577,7 +634,7 @@ def main():
             fullscreen=False,
             hidden=auto_start,          # 开机自启动时静默启动到托盘，不弹主窗口
             frameless=True,
-            easy_drag=True,
+            easy_drag=False,           # 关闭「整窗任意位置可拖」，只允许按住标题栏拖动（见 start_drag）
             background_color='#F5F6F7',
             js_api=api,
         )

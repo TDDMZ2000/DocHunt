@@ -49,6 +49,57 @@ def _put_conn(con):
             pass
 
 
+def _like_escape(s):
+    """转义 LIKE 模式里的特殊字符（\\、%、_），配合 ESCAPE '\\' 使用。
+    不转义的话，搜索单个 % 或 _ 会被当成通配符，返回几乎所有文档。"""
+    return str(s).replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+
+
+_LIKE_ESCAPE = " ESCAPE '\\'"
+
+
+# ---------------- 短词 LIKE 扫描结果缓存 ----------------
+# 1~2 字关键词（或 FTS 零命中）需要全表扫描正文（真实索引约 5.6GB），同一短词重复搜索、
+# 翻页都会重新扫描。这里按 (关键词, 筛选条件, 排序) 缓存完整结果，用数据库文件的 mtime/size 校验失效。
+_LIKE_CACHE = {}
+_LIKE_CACHE_MAX = 6
+_LIKE_CACHE_MAX_ROWS = 20000
+_LIKE_CACHE_LOCK = threading.Lock()
+
+
+def _db_stamp():
+    try:
+        st = os.stat(DB_PATH)
+        return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+
+
+def _like_cache_get(key):
+    stamp = _db_stamp()
+    with _LIKE_CACHE_LOCK:
+        ent = _LIKE_CACHE.get(key)
+        if ent is None:
+            return None
+        if ent[0] != stamp:
+            _LIKE_CACHE.pop(key, None)
+            return None
+        return ent[1], ent[2]
+
+
+def _like_cache_put(key, rows, total):
+    if total > _LIKE_CACHE_MAX_ROWS:
+        return
+    stamp = _db_stamp()
+    with _LIKE_CACHE_LOCK:
+        if len(_LIKE_CACHE) >= _LIKE_CACHE_MAX and key not in _LIKE_CACHE:
+            try:
+                _LIKE_CACHE.pop(next(iter(_LIKE_CACHE)))
+            except StopIteration:
+                pass
+        _LIKE_CACHE[key] = (stamp, rows, total)
+
+
 def _run_parallel(fns):
     """并行执行若干查询函数（各自从池中取连接），返回结果列表。"""
     if len(fns) == 1:
@@ -417,9 +468,15 @@ def _search_fts(keyword, params, where_extra, limit, offset, sort):
             rows, total = [], 0
 
     # LIKE 兜底（1~2 字关键词或 FTS 零命中）：
-    # 按 rowid 范围把全表扫描切成多段，多个线程并行扫描后合并、排序、分页
+    # 按 rowid 范围把全表扫描切成多段，多个线程并行扫描后合并、排序、分页；
+    # 结果写入短词缓存，同一关键词重复搜索 / 翻页时直接命中缓存，不再全表扫描。
     if total == 0 and not rows:
-        like_kw = '%' + keyword.replace('%', '').replace('_', '') + '%'
+        cache_key = ('fts', keyword, where_extra, tuple(params), sort)
+        cached = _like_cache_get(cache_key)
+        if cached is not None:
+            all_rows, total = cached
+            return total, all_rows[offset:offset + limit]
+        like_kw = '%' + _like_escape(keyword) + '%'
         try:
             c0 = _get_conn()
             try:
@@ -445,7 +502,7 @@ def _search_fts(keyword, params, where_extra, limit, offset, sort):
                                substr(fts.body, MAX(1, INSTR(fts.body, ?)-30), 120) AS snip
                         FROM files f JOIN files_fts fts ON fts.rowid = f.rowid
                         WHERE f.rowid BETWEEN ? AND ? AND f.status='ok'
-                          AND (f.name LIKE ? OR fts.body LIKE ?)
+                          AND (f.name LIKE ?''' + _LIKE_ESCAPE + ''' OR fts.body LIKE ?''' + _LIKE_ESCAPE + ''')
                     ''' + where_extra
                     return con.execute(sql, [keyword, a, b, like_kw, like_kw] + params).fetchall()
                 finally:
@@ -461,6 +518,7 @@ def _search_fts(keyword, params, where_extra, limit, offset, sort):
                     all_rows.sort(key=lambda r: (r['name'] or '').lower())
                 else:   # 相关度（兜底时等同按修改时间）与 mtime 排序一致
                     all_rows.sort(key=lambda r: -(r['mtime'] or 0))
+                _like_cache_put(cache_key, [dict(r) for r in all_rows], total)
                 rows = all_rows[offset:offset + limit]
         except sqlite3.OperationalError as e:
             print('LIKE fallback error:', e)
@@ -483,14 +541,19 @@ def _like_all_clause(words, out_params):
     列别名固定为 files f 与 files_fts fts（与调用方 SQL 的 JOIN 一致）。"""
     parts = []
     for w in words:
-        like = '%' + w.replace('%', '').replace('_', '') + '%'
-        parts.append('(f.name LIKE ? OR fts.body LIKE ?)')
+        like = '%' + _like_escape(w) + '%'
+        parts.append('(f.name LIKE ?' + _LIKE_ESCAPE + ' OR fts.body LIKE ?' + _LIKE_ESCAPE + ')')
         out_params.extend([like, like])
     return (' AND ' + ' AND '.join(parts)) if parts else ''
 
 
 def _like_scan_multi(words, params, where_extra, limit, offset, sort):
-    """多词 AND 的全表 LIKE 兜底：按 rowid 分 4 段并行扫描后合并排序分页。"""
+    """多词 AND 的全表 LIKE 兜底：按 rowid 分 4 段并行扫描后合并排序分页（结果带短词缓存）。"""
+    cache_key = ('multi', tuple(words), where_extra, tuple(params), sort)
+    cached = _like_cache_get(cache_key)
+    if cached is not None:
+        all_rows, total = cached
+        return total, all_rows[offset:offset + limit]
     try:
         c0 = _get_conn()
         try:
@@ -534,6 +597,7 @@ def _like_scan_multi(words, params, where_extra, limit, offset, sort):
             all_rows.sort(key=lambda r: (r['name'] or '').lower())
         else:
             all_rows.sort(key=lambda r: -(r['mtime'] or 0))
+        _like_cache_put(cache_key, [dict(r) for r in all_rows], total)
         return total, all_rows[offset:offset + limit]
     except sqlite3.OperationalError as e:
         print('LIKE multi error:', e)
@@ -705,11 +769,9 @@ def _search_multi(keyword, words, params, where_extra, limit, offset, sort):
         else:
             total, rows = _search_multi_fts(words, params, where_extra, limit, offset, sort)
     else:
+        # 非全拼音组合（含中文、英文词、字母数字混排）：只走主索引字面检索。
+        # 不再回退拼音索引：否则 AND / the / for 这类英文词会在连续拼音串里跨音节误命中，高亮随机汉字。
         total, rows = _search_multi_fts(words, params, where_extra, limit, offset, sort)
-        if total == 0 and letters_only:
-            total, rows = _search_pinyin_multi(words, params, where_extra, limit, offset, sort)
-            if total > 0:
-                pinyin_mode = True
     return total, _finish(rows, keyword, pinyin_mode, words)
 
 
@@ -726,9 +788,13 @@ def search(keyword, ext_filter=None, folder_filter=None, limit=100, offset=0, so
         if exts:
             extra.append("f.ext IN (%s)" % ','.join('?' for _ in exts))
             params.extend(exts)
-    if folder_filter:
-        extra.append("f.path LIKE ?")
-        params.append(folder_filter.rstrip('/\\') + '%')
+    if folder_filter and str(folder_filter).strip():
+        # 统一分隔符（兼容正斜杠 / 与尾部斜杠）、按目录边界匹配（避免「专题报告」误配「专题报告2」）
+        folder_norm = os.path.normpath(str(folder_filter).strip())
+        if folder_norm and folder_norm != '.':
+            prefix = folder_norm.rstrip('\\/') + os.sep
+            extra.append("f.path LIKE ?" + _LIKE_ESCAPE)
+            params.append(_like_escape(prefix) + '%')
     where_extra = (' AND ' + ' AND '.join(extra)) if extra else ''
 
     # 多词查询（如「小狗 小猫」「设计洪水 可行性」）：要求每个词都出现（AND）
@@ -750,12 +816,9 @@ def search(keyword, ext_filter=None, folder_filter=None, limit=100, offset=0, so
             else:
                 total, rows = _search_fts(keyword, params, where_extra, limit, offset, sort)
         else:
-            # 纯英文/字母数字（如 design / pdf2025）：先走主索引全文检索（不受拼音 6 万字限制），零结果再试拼音索引
+            # 纯英文/字母数字（如 design / pdf2025 / AND）：无法完整切分为拼音音节，只走主索引字面检索
+            # （不再回退拼音索引：否则 AND / the / for 这类英文词会在连续拼音串里跨音节误命中，高亮随机汉字）
             total, rows = _search_fts(keyword, params, where_extra, limit, offset, sort)
-            if total == 0:
-                total, rows = _search_pinyin(keyword, params, where_extra, limit, offset, sort)
-                if total > 0:
-                    pinyin_mode = True
     else:
         total, rows = _search_fts(keyword, params, where_extra, limit, offset, sort)
 
