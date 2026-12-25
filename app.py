@@ -283,33 +283,6 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send_json({'error': str(e), 'total': 0, 'results': []})
 
-        elif path == '/api/export':
-            kw = qs.get('q', [''])[0]
-            ext = qs.get('ext', [''])[0]
-            folder = qs.get('folder', [''])[0]
-            sort = qs.get('sort', ['relevance'])[0]
-            try:
-                rows = search.search_all_for_export(kw, ext, folder, sort)
-                import csv, io
-                buf = io.StringIO()
-                writer = csv.writer(buf)
-                writer.writerow(['文件名', '路径', '类型', '大小(字节)', '修改时间', '命中片段'])
-                import datetime
-                for r in rows:
-                    mt = datetime.datetime.fromtimestamp(r['mtime']).strftime('%Y-%m-%d %H:%M') if r.get('mtime') else ''
-                    snip = re.sub(r'<[^>]+>', '', r.get('snippet', ''))
-                    writer.writerow([r['name'], r['path'], r['ext'], r['size'], mt, snip])
-                data = ('\ufeff' + buf.getvalue()).encode('utf-8')  # BOM 便于 Excel 打开
-                self.send_response(200)
-                self.send_header('Content-Type', 'text/csv; charset=utf-8')
-                self.send_header('Content-Disposition',
-                                 'attachment; filename="DocHunt_search_results.csv"')
-                self.send_header('Content-Length', str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-            except Exception as e:
-                self._send_json({'error': str(e)})
-
         elif path == '/api/preview':
             p = qs.get('path', [''])[0]
             kw = qs.get('kw', [''])[0]

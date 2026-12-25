@@ -596,9 +596,6 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
           </div>
         </div>
         <button class="btn-primary" id="btnSearch">搜索</button>
-        <button class="btn-icon" id="btnExport" title="导出当前结果为 CSV">
-          <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg>
-        </button>
         <button class="btn-icon" id="btnHelp" title="快捷键说明">
           <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 115 0c0 2-2.5 2-2.5 4"/><circle cx="12" cy="17" r=".6" fill="currentColor"/></svg>
         </button>
@@ -985,27 +982,6 @@ $('btnTheme').onclick = ()=>{
   localStorage.setItem('dochunt_theme', themeMode);
   applyTheme();
   toast('外观：'+({auto:'跟随系统',light:'浅色',dark:'深色'}[themeMode]));
-};
-
-// ---------- 导出 ----------
-$('btnExport').onclick = async ()=>{
-  const kw = $('q').value.trim();
-  if(!kw){ toast('请先搜索再导出'); return; }
-  const params = new URLSearchParams({
-    q:kw, ext:document.querySelector('#typeSeg .active').dataset.ext,
-    folder:$('folder').value, sort:$('sort').value
-  });
-  toast('正在生成 CSV…');
-  try{
-    const r = await fetch('/api/export?'+params);
-    const blob = await r.blob();
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = 'DocHunt_search_'+kw.replace(/[\\/:*?"<>|]/g,'_')+'.csv';
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(a.href);
-    toast('导出完成');
-  }catch(e){ toast('导出失败：'+e.message); }
 };
 
 // ---------- 快捷键 ----------

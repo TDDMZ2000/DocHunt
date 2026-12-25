@@ -825,22 +825,6 @@ def search(keyword, ext_filter=None, folder_filter=None, limit=100, offset=0, so
     return total, _finish(rows, keyword, pinyin_mode)
 
 
-def search_all_for_export(keyword, ext_filter=None, folder_filter=None, sort='relevance'):
-    """导出用：返回全部命中的简洁字段（不分页）。"""
-    total, _ = 0, None
-    all_rows = []
-    offset = 0
-    while True:
-        t, rows = search(keyword, ext_filter, folder_filter, limit=500, offset=offset, sort=sort)
-        if not rows:
-            break
-        all_rows.extend(rows)
-        offset += len(rows)
-        if offset >= t:
-            break
-    return all_rows
-
-
 _MAX_NAV_HITS = 2000
 
 
