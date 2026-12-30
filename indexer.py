@@ -19,8 +19,12 @@ from config import (
 # 解析进度回调
 _progress = {'running': False, 'phase': '', 'current': 0, 'total': 0,
              'message': '', 'added': 0, 'updated': 0, 'skipped': 0,
-             'errors': 0, 'deleted': 0}
+             'errors': 0, 'deleted': 0, 'cancelling': False}
 _lock = threading.Lock()
+
+# 取消标志：界面「停止」按钮（indexer.request_cancel）请求中断当前索引任务；
+# build_index 在扫描目录、处理每个文件、清理失效记录时检查，命中后提交已完成部分并退出。
+_cancel = threading.Event()
 
 # 大小写不敏感跳过目录
 _SKIP_LOWER = {d.lower() for d in SKIP_DIRS}
@@ -38,6 +42,24 @@ def get_progress():
 def _set_progress(**kw):
     with _lock:
         _progress.update(kw)
+
+
+def request_cancel():
+    """请求中断当前正在运行的索引任务（在下一个检查点生效；已完成的批次会保留在索引库中）。"""
+    _cancel.set()
+    with _lock:
+        if _progress.get('running'):
+            _progress['cancelling'] = True
+
+
+def clear_cancel():
+    """清除取消标志（新一轮索引开始时调用）。"""
+    _cancel.clear()
+
+
+def is_cancel_requested():
+    """当前是否已请求取消索引。"""
+    return _cancel.is_set()
 
 
 # ---------------- 路径工具 ----------------
@@ -473,20 +495,45 @@ def _collect_folders(con):
     return roots
 
 
+def _finish_cancelled(con, stats, cur, total):
+    """被取消后的收尾：提交已完成的部分（含当前未提交的批次），关闭连接并更新进度为「已取消」。"""
+    try:
+        if con is not None:
+            con.commit()
+            con.close()
+    except Exception:
+        pass
+    done = stats['added'] + stats['updated']
+    if total:
+        msg = ('索引已取消：已保存已完成的 %d 个文件（新增 %d，更新 %d，跳过 %d，失败 %d）'
+               % (done, stats['added'], stats['updated'], stats['skipped'], stats['errors']))
+    else:
+        msg = '索引已取消（尚未开始建立索引，索引库未改动）'
+    _set_progress(running=False, phase='已取消', current=cur, total=total,
+                  cancelling=False,
+                  added=stats['added'], updated=stats['updated'],
+                  skipped=stats['skipped'], errors=stats['errors'],
+                  deleted=stats['deleted'], message=msg)
+    return {'cancelled': True, 'error': '已取消', **stats}
+
+
 def build_index(force=False, progress_cb=None, only_folders=None):
     """扫描已添加文件夹，增量建立索引。按批提交，中断后已完成的批次不会丢失。
     only_folders：仅扫描指定文件夹（如刚新增的文件夹），并只清理该范围内已消失的文件，
-    不触碰其它目录的索引记录 —— 用于新增文件夹后快速增量索引。"""
+    不触碰其它目录的索引记录 —— 用于新增文件夹后快速增量索引。
+    取消：其他线程调用 request_cancel() 后，会在扫描 / 解析 / 清理的检查点尽快停下，
+    已提交的批次以及取消时未提交的当前批次都会保留，进度 phase 变为「已取消」。"""
     if _progress['running']:
         return {'error': '索引正在进行中'}
     lock = IndexLock()
     if not lock.acquire():
-        _set_progress(running=False, phase='错误',
+        _set_progress(running=False, phase='错误', cancelling=False,
                       message='另一个索引任务正在运行（如 fast_index.py 或拼音重建），请等待其完成后再试')
         return {'error': '另一个索引任务正在运行，请等待其完成后再试'}
+    _cancel.clear()
     _set_progress(running=True, phase='准备', current=0, total=0,
                   message='正在准备索引...', added=0, updated=0, skipped=0,
-                  errors=0, deleted=0)
+                  errors=0, deleted=0, cancelling=False)
 
     stats = {'added': 0, 'updated': 0, 'skipped': 0, 'errors': 0, 'deleted': 0}
     con = None
@@ -517,10 +564,17 @@ def build_index(force=False, progress_cb=None, only_folders=None):
         seen = set()
         dirs_seen = 0
         last_report = time.time()
+        cancelled = False
         for folder in scan_roots:
+            if _cancel.is_set():
+                cancelled = True
+                break
             if not os.path.isdir(folder):
                 continue
             for root, dirs, files in os.walk(folder, topdown=True, onerror=lambda e: None):
+                if _cancel.is_set():
+                    cancelled = True
+                    break
                 dirs_seen += 1
                 keep = []
                 for d in dirs:
@@ -531,6 +585,9 @@ def build_index(force=False, progress_cb=None, only_folders=None):
                     keep.append(d)
                 dirs[:] = keep
                 for fn in files:
+                    if _cancel.is_set():
+                        cancelled = True
+                        break
                     if fn.startswith('~$'):
                         continue
                     ext = os.path.splitext(fn)[1].lower()
@@ -554,6 +611,12 @@ def build_index(force=False, progress_cb=None, only_folders=None):
                     _set_progress(phase='扫描', current=0, total=0,
                                   message='正在扫描文件夹… 已扫描 %s 个目录，发现 %s 个候选文件'
                                           % ('{:,}'.format(dirs_seen), '{:,}'.format(len(candidates))))
+                if cancelled:
+                    break
+            if cancelled:
+                break
+        if cancelled:
+            return _finish_cancelled(con, stats, 0, 0)
 
         total = len(candidates)
         _set_progress(phase='索引', current=0, total=total,
@@ -567,7 +630,10 @@ def build_index(force=False, progress_cb=None, only_folders=None):
 
         pending = 0
         last_commit = time.time()
+        done_count = 0
         for i, (p, ext, size, mtime) in enumerate(candidates):
+            if _cancel.is_set():
+                break
             old = existing.get(p)
             need = force or old is None or old[1] != size or abs((old[2] or 0) - mtime) > 1
             if not need:
@@ -636,10 +702,17 @@ def build_index(force=False, progress_cb=None, only_folders=None):
                                          stats['skipped'], stats['errors']))
                 if progress_cb:
                     progress_cb(i + 1, total)
+            done_count = i + 1
+
+        if _cancel.is_set():
+            # 用户取消：提交已完成的批次与当前未提交的改动，不做后续的失效文件清理
+            return _finish_cancelled(con, stats, done_count, total)
 
         # 删除已不存在的文件（按 rowid 精确清理三张表）；仅扫描部分目录时只清理该范围内的
         scoped = bool(only_folders)
         for p, (rowid, _, _) in existing.items():
+            if _cancel.is_set():
+                return _finish_cancelled(con, stats, total, total)
             if p in seen:
                 continue
             if scoped and not any(p == r or _is_child(p, r) for r in scan_roots):
@@ -653,7 +726,7 @@ def build_index(force=False, progress_cb=None, only_folders=None):
         _set_progress(running=False, phase='完成', current=total, total=total,
                       added=stats['added'], updated=stats['updated'],
                       skipped=stats['skipped'], errors=stats['errors'],
-                      deleted=stats['deleted'],
+                      deleted=stats['deleted'], cancelling=False,
                       message='索引完成：新增 %d，更新 %d，跳过 %d，失败 %d，移除 %d'
                               % (stats['added'], stats['updated'],
                                  stats['skipped'], stats['errors'], stats['deleted']))
@@ -665,7 +738,7 @@ def build_index(force=False, progress_cb=None, only_folders=None):
                 con.close()
         except Exception:
             pass
-        _set_progress(running=False, phase='错误', message=str(e))
+        _set_progress(running=False, phase='错误', message=str(e), cancelling=False)
         return {'error': str(e), **stats}
     finally:
         lock.release()

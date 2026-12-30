@@ -7,8 +7,11 @@ import sys
 import re
 import json
 import time
+import calendar
 import webbrowser
 import threading
+from datetime import datetime, timedelta
+from datetime import time as dt_time
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs, unquote
 
@@ -38,11 +41,18 @@ DEFAULT_SETTINGS = {
     'close_action': 'tray',       # 点击关闭按钮：tray=最小化到系统托盘（默认） / exit=直接退出
     'auto_start': False,          # 开机自启动（写入当前用户注册表 Run 项）
     'result_view': 'list',        # 结果展示方式：list 单列 / grid2 双列 / grid3 三列 / table 表格 / tile 磁贴
+    'rebuild_enabled': False,     # 定时完全重建索引：是否开启
+    'rebuild_freq': 'daily',      # 定时频率：daily 每天 / weekly 每周 / monthly 每月
+    'rebuild_time': '03:00',      # 定时时间 HH:MM（24 小时制）
+    'rebuild_weekday': 1,         # 每周几：1=周一 … 7=周日
+    'rebuild_day': 1,             # 每月几号：1~31（当月没有该日时按当月最后一天）
 }
 FONT_SIZE_VALUES = ('small', 'normal', 'large', 'xlarge')
 ACCENT_VALUES = ('blue', 'green', 'purple', 'orange', 'red', 'graphite')
 CLOSE_ACTIONS = ('tray', 'exit')
 RESULT_VIEW_VALUES = ('list', 'grid2', 'grid3', 'table', 'tile')
+REBUILD_FREQ_VALUES = ('daily', 'weekly', 'monthly')
+_TIME_RE = re.compile(r'^([01]?\d|2[0-3]):([0-5]\d)$')
 _last_settings_error = ''
 
 
@@ -58,18 +68,137 @@ SORT_VALUES = ('relevance', 'mtime', 'name')
 PAGE_SIZES = (30, 60, 100)
 
 _index_pending = None   # 索引进行中又收到新请求时的待补跑任务：{'force': bool, 'only': list|None}
+_index_job_lock = threading.Lock()
+
+
+def _norm_hhmm(v):
+    """把 'H:MM' / 'HH:MM' 规范化为 'HH:MM'；非法返回空串。"""
+    m = _TIME_RE.match(str(v if v is not None else '').strip())
+    if not m:
+        return ''
+    return '%02d:%02d' % (int(m.group(1)), int(m.group(2)))
 
 
 def _run_index(force=False, only=None):
-    """索引后台线程：执行 build_index；若期间又有新的索引请求，结束后自动补跑一轮。"""
+    """索引后台线程：执行 build_index；若期间又有新的索引请求，结束后自动补跑一轮。
+    被用户「停止」取消时不再补跑排队任务，并清除取消标志。"""
     global _index_pending
     job = {'force': force, 'only': only}
     while True:
-        indexer.build_index(force=job['force'], only_folders=job['only'])
+        res = indexer.build_index(force=job['force'], only_folders=job['only'])
+        if isinstance(res, dict) and res.get('cancelled'):
+            _index_pending = None
+            indexer.clear_cancel()
+            break
         job = _index_pending
         _index_pending = None
         if not job:
             break
+
+
+def _start_index_job(force=False, only=None):
+    """开始一轮索引任务：空闲则启动后台线程并等它进入「运行中」；已有任务在跑则排队补跑。
+    返回 True 表示已启动新线程，False 表示已排入待补跑队列。"""
+    global _index_pending
+    with _index_job_lock:
+        if indexer.get_progress().get('running'):
+            _index_pending = {'force': force, 'only': only}
+            return False
+        t = threading.Thread(target=_run_index, args=(force, only), daemon=True)
+        t.start()
+        # 等后台线程进入「运行中」再返回，避免前端首次轮询误判为已完成
+        for _ in range(100):
+            if indexer.get_progress().get('running') or not t.is_alive():
+                break
+            time.sleep(0.01)
+        return True
+
+
+# ---------------- 定时完全重建索引 ----------------
+# 后台守护线程每 SCHEDULE_INTERVAL 秒检查一次设置：到达设定时间（每天 / 每周 / 每月 HH:MM）后
+# 在 SCHEDULE_WINDOW 秒窗口内触发一次完全重建（force=True）。正在索引时排队，当前任务结束后执行。
+
+SCHEDULE_INTERVAL = 15      # 调度线程检查间隔（秒）
+SCHEDULE_WINDOW = 90        # 到点后多少秒内检查到仍触发（避免休眠 / 卡顿错过整分）
+_sched_thread = None
+_sched_lock = threading.Lock()
+_sched_last_key = None      # 已触发过的定时点标识（'YYYY-MM-DD HH:MM'），防止同一时间点重复触发
+
+
+def _sched_due_point(now, freq, hour, minute, weekday=1, day=1):
+    """计算 now 之前（含当时）最近一次应触发的定时时间点。"""
+    if freq == 'weekly':
+        cand = datetime.combine(now.date(), dt_time(hour, minute))
+        cand -= timedelta(days=(now.isoweekday() - weekday) % 7)
+        if cand > now:
+            cand -= timedelta(days=7)
+        return cand
+    if freq == 'monthly':
+        def at_day(y, m):
+            last = calendar.monthrange(y, m)[1]
+            return datetime(y, m, min(day, last), hour, minute)
+        cand = at_day(now.year, now.month)
+        if cand > now:
+            y, m = (now.year - 1, 12) if now.month == 1 else (now.year, now.month - 1)
+            cand = at_day(y, m)
+        return cand
+    cand = datetime.combine(now.date(), dt_time(hour, minute))
+    if cand > now:
+        cand -= timedelta(days=1)
+    return cand
+
+
+def _scheduler_tick(now=None, settings=None):
+    """调度检查一次：若当前处于定时重建触发窗口且该时间点尚未触发，则启动完全重建。
+    返回是否触发。now / settings 可注入，便于测试。"""
+    global _sched_last_key
+    now = now or datetime.now()
+    s = settings if settings is not None else load_settings()
+    if not _as_bool(s.get('rebuild_enabled'), False):
+        return False
+    hm = _norm_hhmm(s.get('rebuild_time'))
+    if not hm:
+        return False
+    freq = s.get('rebuild_freq') if s.get('rebuild_freq') in REBUILD_FREQ_VALUES else 'daily'
+    try:
+        weekday = min(7, max(1, int(s.get('rebuild_weekday', 1))))
+    except (TypeError, ValueError):
+        weekday = 1
+    try:
+        day = min(31, max(1, int(s.get('rebuild_day', 1))))
+    except (TypeError, ValueError):
+        day = 1
+    cand = _sched_due_point(now, freq, int(hm[:2]), int(hm[3:]), weekday, day)
+    delta = (now - cand).total_seconds()
+    if delta < 0 or delta > SCHEDULE_WINDOW:
+        return False
+    key = cand.strftime('%Y-%m-%d %H:%M')
+    if key == _sched_last_key:
+        return False
+    _sched_last_key = key
+    _start_index_job(force=True)
+    return True
+
+
+def _scheduler_loop():
+    while True:
+        try:
+            _scheduler_tick()
+        except Exception:
+            pass
+        time.sleep(SCHEDULE_INTERVAL)
+
+
+def ensure_scheduler():
+    """启动后台定时调度线程（幂等；桌面版 start_server 与浏览器版 main 启动时调用）。"""
+    global _sched_thread
+    if _sched_thread is not None and _sched_thread.is_alive():
+        return
+    with _sched_lock:
+        if _sched_thread is not None and _sched_thread.is_alive():
+            return
+        _sched_thread = threading.Thread(target=_scheduler_loop, name='dochunt-scheduler', daemon=True)
+        _sched_thread.start()
 
 
 def load_settings():
@@ -102,10 +231,35 @@ def load_settings():
     s['auto_start'] = _as_bool(s.get('auto_start'), False)
     if s.get('result_view') not in RESULT_VIEW_VALUES:
         s['result_view'] = 'list'
+    s['rebuild_enabled'] = _as_bool(s.get('rebuild_enabled'), False)
+    if s.get('rebuild_freq') not in REBUILD_FREQ_VALUES:
+        s['rebuild_freq'] = 'daily'
+    s['rebuild_time'] = _norm_hhmm(s.get('rebuild_time')) or '03:00'
+    try:
+        s['rebuild_weekday'] = int(s.get('rebuild_weekday'))
+    except (TypeError, ValueError):
+        s['rebuild_weekday'] = 1
+    if not 1 <= s['rebuild_weekday'] <= 7:
+        s['rebuild_weekday'] = 1
+    try:
+        s['rebuild_day'] = int(s.get('rebuild_day'))
+    except (TypeError, ValueError):
+        s['rebuild_day'] = 1
+    if not 1 <= s['rebuild_day'] <= 31:
+        s['rebuild_day'] = 1
     return s
 
 
+_settings_save_lock = threading.Lock()
+
+
 def save_settings(new):
+    """合并并保存设置到 settings.json（加锁串行化，避免并发 POST 互相覆盖）。"""
+    with _settings_save_lock:
+        return _save_settings_inner(new)
+
+
+def _save_settings_inner(new):
     """合并并保存设置到 settings.json。"""
     global _last_settings_error
     _last_settings_error = ''
@@ -134,6 +288,28 @@ def save_settings(new):
             s['close_action'] = new['close_action']
         if new.get('result_view') in RESULT_VIEW_VALUES:
             s['result_view'] = new['result_view']
+        if 'rebuild_enabled' in new:
+            s['rebuild_enabled'] = _as_bool(new.get('rebuild_enabled'), False)
+        if new.get('rebuild_freq') in REBUILD_FREQ_VALUES:
+            s['rebuild_freq'] = new['rebuild_freq']
+        if 'rebuild_time' in new:
+            nt = _norm_hhmm(new.get('rebuild_time'))
+            if nt:
+                s['rebuild_time'] = nt
+        if 'rebuild_weekday' in new:
+            try:
+                wd = int(new.get('rebuild_weekday'))
+                if 1 <= wd <= 7:
+                    s['rebuild_weekday'] = wd
+            except (TypeError, ValueError):
+                pass
+        if 'rebuild_day' in new:
+            try:
+                dy = int(new.get('rebuild_day'))
+                if 1 <= dy <= 31:
+                    s['rebuild_day'] = dy
+            except (TypeError, ValueError):
+                pass
         if 'auto_start' in new:
             want = _as_bool(new.get('auto_start'), False)
             if not autostart.supported():
@@ -361,6 +537,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
 
     def do_POST(self):
+        global _index_pending
         parsed = urlparse(self.path)
         path = parsed.path
         length = int(self.headers.get('Content-Length', 0))
@@ -407,27 +584,26 @@ class Handler(BaseHTTPRequestHandler):
                 self._send_json({'ok': False, 'error': str(e)})
 
         elif path == '/api/index':
-            force = bool(data.get('force', False))
+            force = _as_bool(data.get('force', False), False)
             only = data.get('only')
             if isinstance(only, str):
                 only = [only]
             if not isinstance(only, list) or not only:
                 only = None
-            if indexer.get_progress().get('running'):
-                # 已有索引进度在跑：标记待补跑，不重复启动线程
-                global _index_pending
-                _index_pending = {'force': force, 'only': only}
-                self._send_json({'ok': True, 'message': '索引已在进行中，完成后会自动继续'})
-            else:
-                # 异步执行，避免阻塞 HTTP 服务
-                t = threading.Thread(target=_run_index, args=(force, only), daemon=True)
-                t.start()
-                # 等后台线程进入「运行中」再返回，避免前端首次轮询误判为已完成
-                for _ in range(100):
-                    if indexer.get_progress().get('running') or not t.is_alive():
-                        break
-                    time.sleep(0.01)
+            if _start_index_job(force, only):
                 self._send_json({'ok': True, 'message': '索引已启动'})
+            else:
+                # 已有索引进度在跑：标记待补跑，不重复启动线程
+                self._send_json({'ok': True, 'message': '索引已在进行中，完成后会自动继续'})
+
+        elif path == '/api/index/stop':
+            # 停止正在进行的索引：置取消标志并丢弃排队任务；索引线程在下一个检查点停下并保存已完成部分
+            if not indexer.get_progress().get('running'):
+                self._send_json({'ok': True, 'stopped': False, 'message': '当前没有正在进行的索引任务'})
+            else:
+                _index_pending = None
+                indexer.request_cancel()
+                self._send_json({'ok': True, 'stopped': True, 'message': '正在停止索引…'})
 
         else:
             self.send_error(404)
@@ -435,6 +611,10 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     indexer.init_db()
+    try:
+        ensure_scheduler()          # 定时完全重建索引调度线程（浏览器模式；桌面模式在 desktop.start_server 中启动）
+    except Exception:
+        pass
     os.makedirs(config.WEB_DIR, exist_ok=True)
     url = 'http://127.0.0.1:%d' % config.PORT
     try:

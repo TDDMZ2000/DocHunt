@@ -301,8 +301,12 @@ def _setup_tray_when_ready(win):
 def start_server():
     """在后台线程启动 HTTP 服务（延迟导入，缩短启动时间）。"""
     from http.server import ThreadingHTTPServer
-    from app import Handler
-    server = ThreadingHTTPServer(('127.0.0.1', config.PORT), Handler)
+    import app as _app
+    try:
+        _app.ensure_scheduler()      # 定时完全重建索引调度线程
+    except Exception:
+        pass
+    server = ThreadingHTTPServer(('127.0.0.1', config.PORT), _app.Handler)
     server.daemon_threads = True
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

@@ -88,6 +88,13 @@ button{cursor:pointer}
 .side-index.running .side-index-top span:first-child::before{content:'';width:8px;height:8px;flex-shrink:0;
   border:2px solid var(--primary);border-right-color:transparent;border-radius:50%;animation:dhSpin .7s linear infinite}
 .side-index.done .side-index-top span:first-child{color:#1f8a3b}
+.side-index.cancelled .side-index-top span:first-child{color:var(--muted)}
+.side-index-right{display:inline-flex;align-items:center;gap:6px;flex-shrink:0}
+.side-stop{flex-shrink:0;border:1px solid var(--border);background:var(--card);color:var(--text);
+  font-size:calc(10.5px * var(--fs,1));line-height:1.2;padding:3px 8px;border-radius:7px;cursor:pointer;white-space:nowrap;
+  transition:background .12s,color .12s,border-color .12s}
+.side-stop:hover:not(:disabled){border-color:var(--danger);color:var(--danger)}
+.side-stop:disabled{opacity:.5;cursor:not-allowed}
 .side-index .prog-track{height:5px;margin:0 0 6px}
 .side-index-msg{line-height:1.5;word-break:break-all;max-height:34px;overflow:hidden}
 .side-bottom{margin-top:auto;padding-top:14px}
@@ -503,6 +510,15 @@ body.maximized .rz{display:none}
 .prog-fill{height:100%;background:var(--primary);width:0%;border-radius:3px;transition:width .2s}
 .prog-fill.indet{width:32% !important;animation:dhSlide 1.05s ease-in-out infinite}
 .idx-actions{display:flex;gap:8px;margin-top:12px}
+.idx-actions .btn-stop{color:var(--danger);border-color:rgba(255,59,48,.35)}
+.idx-actions .btn-stop:hover:not(:disabled){background:rgba(255,59,48,.08);border-color:var(--danger)}
+.idx-actions .btn-stop:disabled{opacity:.55;cursor:not-allowed}
+/* 定时完全重建（设置 → 索引与文件夹） */
+.sched-box{margin-top:10px;padding:0 14px;border-radius:12px;background:rgba(127,127,127,.06);border:1px solid var(--border)}
+.sched-row{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:11px 0;border-top:1px dashed var(--border)}
+.sched-row:first-child{border-top:none}
+.sched-time{width:118px;height:30px;padding:0 8px}
+.sched-box .hint{padding:0 0 11px}
 .hint{font-size:calc(11.5px * var(--fs,1));color:var(--muted);line-height:1.65}
 .toast{position:fixed;bottom:26px;left:50%;transform:translateX(-50%) translateY(20px);
   background:rgba(29,29,31,.92);color:#fff;padding:10px 18px;border-radius:10px;font-size:calc(12.5px * var(--fs,1));
@@ -571,7 +587,7 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
     <div class="side-label">索引状态</div>
     <div class="side-status" id="sideStatus">—</div>
     <div class="side-index" id="sideIndex">
-      <div class="side-index-top"><span id="sideIndexText">正在建立索引</span><span id="sideIndexPct"></span></div>
+      <div class="side-index-top"><span id="sideIndexText">正在建立索引</span><span class="side-index-right"><span id="sideIndexPct"></span><button type="button" class="side-stop" id="sideStop" title="停止当前索引（已完成的部分会保留）" style="display:none">停止</button></span></div>
       <div class="prog-track"><div class="prog-fill" id="sideIndexBar"></div></div>
       <div class="side-index-msg" id="sideIndexMsg"></div>
     </div>
@@ -804,9 +820,44 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
             <div class="idx-actions">
               <button class="btn-primary" id="btnIndex" style="height:32px;padding:0 14px">增量索引</button>
               <button class="btn-sec" id="btnReindex" style="height:32px;padding:0 14px">完全重建</button>
+              <button class="btn-sec btn-stop" id="btnStopIndex" title="停止当前索引（已完成的部分会保留）" style="display:none;height:32px;padding:0 14px">停止</button>
             </div>
           </div>
-          <div class="hint" style="margin-top:12px">正文数据只保存在本机 index 目录，不联网；添加/移除文件夹后请点「增量索引」。</div>
+          <div class="s-title">定时完全重建</div>
+          <div class="sched-box">
+            <div class="sched-row">
+              <div>
+                <div class="s-label">定时自动完全重建索引</div>
+                <div class="s-desc">到设定时间自动执行一次「完全重建」（重新解析全部文件，相当于自动点一次完全重建）；软件需保持运行，到点若正在索引会等当前任务结束后再执行</div>
+              </div>
+              <label class="switch" title="开启 / 关闭定时重建">
+                <input type="checkbox" id="setRebuildEnabled">
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="sched-row">
+              <div class="s-label">频率</div>
+              <div class="seg" id="rebuildFreqSeg">
+                <button type="button" data-freq="daily">每天</button>
+                <button type="button" data-freq="weekly">每周</button>
+                <button type="button" data-freq="monthly">每月</button>
+              </div>
+            </div>
+            <div class="sched-row" id="rebuildWeekdayRow">
+              <div class="s-label">星期几</div>
+              <select class="f-select" id="setRebuildWeekday" title="选择每周的哪一天执行"></select>
+            </div>
+            <div class="sched-row" id="rebuildDayRow">
+              <div class="s-label">每月几号</div>
+              <select class="f-select" id="setRebuildDay" title="选择每月的哪一天执行（遇到当月没有该日时按当月最后一天）"></select>
+            </div>
+            <div class="sched-row">
+              <div class="s-label">时间</div>
+              <input type="time" class="f-input sched-time" id="setRebuildTime" step="60" title="执行时间（24 小时制，时:分）">
+            </div>
+            <div class="hint" id="rebuildNextHint"></div>
+          </div>
+          <div class="hint" style="margin-top:12px">正文数据只保存在本机 index 目录，不联网；添加/移除文件夹后请点「增量索引」。索引进行中（包括定时重建）可随时点「停止」中断，已完成的部分会保留。</div>
         </section>
 
         <section class="spane" id="pane-about">
@@ -1539,17 +1590,48 @@ async function startIndex(force, silent, onlyPath){
     if(!silent) toast('索引已开始');
     indexWasRunning = true;
     const box = $('sideIndex');
-    box.classList.add('on', 'running'); box.classList.remove('done');
+    box.classList.add('on', 'running'); box.classList.remove('done', 'cancelled');
     $('sideIndexText').textContent = '正在准备索引…';
     $('sideIndexPct').textContent = '';
     $('sideIndexBar').classList.add('indet');
     $('sideIndexBar').style.width = '';
     $('sideIndexMsg').textContent = '';
+    syncIndexButtons(true, false);
     pollProgress();
     return true;
   }
   toast((d && d.error) || '启动索引失败');
   return false;
+}
+
+// 同步「停止」按钮：仅在索引进行中显示；已请求停止时置灰并显示「正在停止…」
+function syncIndexButtons(running, cancelling){
+  const b1 = $('btnStopIndex'), b2 = $('sideStop');
+  if(b1){
+    b1.style.display = running ? '' : 'none';
+    b1.disabled = !!cancelling;
+    b1.textContent = cancelling ? '正在停止…' : '停止';
+  }
+  if(b2){
+    b2.style.display = running ? '' : 'none';
+    b2.disabled = !!cancelling;
+    b2.textContent = cancelling ? '…' : '停止';
+  }
+}
+async function stopIndex(){
+  syncIndexButtons(true, true);
+  if($('progText')) $('progText').textContent = '索引状态：正在停止…';
+  let d;
+  try{
+    d = await api('/api/index/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+  }catch(e){ toast('停止索引失败：' + e.message); pollProgress(); return; }
+  if(d && d.stopped){
+    toast('正在停止索引…');
+    pollProgress();
+  }else{
+    toast((d && d.message) || '当前没有正在进行的索引任务');
+    pollProgress();
+  }
 }
 
 async function pollProgress(){
@@ -1561,36 +1643,39 @@ async function pollProgress(){
   catch(e){ indexPolling = false; indexPollTimer = setTimeout(pollProgress, 1500); return; }
   indexPolling = false;
   const running = !!d.running;
+  const cancelling = running && !!d.cancelling;
   const total = d.total || 0, cur = d.current || 0;
   const pct = total ? Math.min(100, Math.round(cur / total * 100)) : 0;
   const phase = d.phase || '';
   const msg = d.message || '';
   // 设置面板内的索引进度
   $('progText').textContent = '索引状态：' + (running
-    ? (phase === '扫描' ? '正在扫描文件…' : `进行中 ${fmtN(cur)} / ${fmtN(total)}（${pct}%）`)
+    ? (cancelling ? '正在停止…' : (phase === '扫描' ? '正在扫描文件…' : `进行中 ${fmtN(cur)} / ${fmtN(total)}（${pct}%）`))
     : (phase || '空闲'));
-  $('progBar').classList.toggle('indet', running && !total);
+  $('progBar').classList.toggle('indet', running && !total && !cancelling);
   $('progBar').style.width = total ? pct + '%' : (running ? '' : '0%');
-  $('progMsg').textContent = (running || phase === '完成' || phase === '错误') ? msg : '';
+  $('progMsg').textContent = (running || phase === '完成' || phase === '错误' || phase === '已取消')
+    ? (cancelling ? '正在停止索引，已完成的部分会保留…' : msg) : '';
+  syncIndexButtons(running, cancelling);
   // 侧栏全局进度（主界面可见，关闭设置窗口也持续显示）
   const box = $('sideIndex');
   if(running){
     indexWasRunning = true;
-    box.classList.add('on', 'running'); box.classList.remove('done');
-    $('sideIndexText').textContent = (phase === '扫描' ? '正在扫描文件…' : '正在建立索引');
-    $('sideIndexPct').textContent = total ? pct + '%' : '';
-    $('sideIndexBar').classList.toggle('indet', !total);
-    $('sideIndexBar').style.width = total ? pct + '%' : '';
-    $('sideIndexMsg').textContent = total
+    box.classList.add('on', 'running'); box.classList.remove('done', 'cancelled');
+    $('sideIndexText').textContent = cancelling ? '正在停止索引…' : (phase === '扫描' ? '正在扫描文件…' : '正在建立索引');
+    $('sideIndexPct').textContent = total && !cancelling ? pct + '%' : '';
+    $('sideIndexBar').classList.toggle('indet', !total || cancelling);
+    $('sideIndexBar').style.width = total && !cancelling ? pct + '%' : '';
+    $('sideIndexMsg').textContent = cancelling ? '正在停止索引，已完成的部分会保留…' : (total
       ? `${fmtN(cur)} / ${fmtN(total)} · 新增 ${fmtN(d.added || 0)} 跳过 ${fmtN(d.skipped || 0)}${d.errors ? ' · 失败 ' + d.errors : ''}`
-      : msg;
-    $('sideStatus').textContent = total ? `索引中 ${pct}% · ${fmtN(cur)}/${fmtN(total)}` : '索引中…';
+      : msg);
+    $('sideStatus').textContent = cancelling ? '正在停止索引…' : (total ? `索引中 ${pct}% · ${fmtN(cur)}/${fmtN(total)}` : '索引中…');
     indexPollTimer = setTimeout(pollProgress, 500);
   }else{
     if(indexWasRunning){
       indexWasRunning = false;
       if(phase === '完成'){
-        box.classList.add('on', 'done'); box.classList.remove('running');
+        box.classList.add('on', 'done'); box.classList.remove('running', 'cancelled');
         $('sideIndexText').textContent = '索引完成';
         $('sideIndexPct').textContent = '100%';
         $('sideIndexBar').classList.remove('indet');
@@ -1600,12 +1685,23 @@ async function pollProgress(){
         refreshStats();
         loadFolders();
         setTimeout(()=>{ if(!indexWasRunning) box.classList.remove('on', 'done'); }, 5000);
+      }else if(phase === '已取消'){
+        box.classList.add('on', 'cancelled'); box.classList.remove('running', 'done');
+        $('sideIndexText').textContent = '索引已取消';
+        $('sideIndexPct').textContent = total ? pct + '%' : '';
+        $('sideIndexBar').classList.remove('indet');
+        $('sideIndexBar').style.width = total ? pct + '%' : '0%';
+        $('sideIndexMsg').textContent = msg;
+        toast('索引已取消，已完成的部分已保存');
+        refreshStats();
+        loadFolders();
+        setTimeout(()=>{ if(!indexWasRunning) box.classList.remove('on', 'cancelled'); }, 5000);
       }else{
-        box.classList.remove('on', 'running', 'done');
+        box.classList.remove('on', 'running', 'done', 'cancelled');
         if(phase === '错误') toast('索引出错：' + msg);
       }
     }else{
-      box.classList.remove('on', 'running', 'done');
+      box.classList.remove('on', 'running', 'done', 'cancelled');
     }
     refreshStats();
   }
@@ -1633,7 +1729,10 @@ const TYPE_CATS = [
   {label:'PPT', ext:'.pptx', ft:'ft-ppt'},
   {label:'文本', ext:'.txt,.md', ft:'ft-txt'},
 ];
-let appSettings = {default_ext: localStorage.getItem(TYPE_KEY) || '', default_sort: 'relevance', page_size: 60, show_history: true, font_size: 'normal', accent: 'blue', close_action: 'tray', auto_start: false, result_view: 'list'};
+const REBUILD_FREQS = ['daily','weekly','monthly'];
+const WEEKDAY_NAMES = ['周一','周二','周三','周四','周五','周六','周日'];
+const REBUILD_TIME_RE = /^([01]?\d|2[0-3]):([0-5]\d)$/;
+let appSettings = {default_ext: localStorage.getItem(TYPE_KEY) || '', default_sort: 'relevance', page_size: 60, show_history: true, font_size: 'normal', accent: 'blue', close_action: 'tray', auto_start: false, result_view: 'list', rebuild_enabled: false, rebuild_freq: 'daily', rebuild_time: '03:00', rebuild_weekday: 1, rebuild_day: 1};
 (function(){
   try{
     const c = JSON.parse(localStorage.getItem('dochunt_settings_cache') || 'null');
@@ -1646,28 +1745,41 @@ let appSettings = {default_ext: localStorage.getItem(TYPE_KEY) || '', default_so
       if(['tray','exit'].includes(c.close_action)) appSettings.close_action = c.close_action;
       if(typeof c.auto_start === 'boolean') appSettings.auto_start = c.auto_start;
       if(VIEWS.some(x=>x.key===c.result_view)) appSettings.result_view = c.result_view;
+      if(typeof c.rebuild_enabled === 'boolean') appSettings.rebuild_enabled = c.rebuild_enabled;
+      if(['daily','weekly','monthly'].includes(c.rebuild_freq)) appSettings.rebuild_freq = c.rebuild_freq;
+      if(REBUILD_TIME_RE.test(c.rebuild_time || '')) appSettings.rebuild_time = c.rebuild_time;
+      if(+c.rebuild_weekday >= 1 && +c.rebuild_weekday <= 7) appSettings.rebuild_weekday = +c.rebuild_weekday;
+      if(+c.rebuild_day >= 1 && +c.rebuild_day <= 31) appSettings.rebuild_day = +c.rebuild_day;
     }
   }catch(e){}
 })();
 function getDefaultTypes(){ return appSettings.default_ext || ''; }
+let settingsSaveChain = Promise.resolve();   // 设置保存请求串行化，避免快速连续修改时后发先至丢失修改
 function saveSettings(patch){
   Object.assign(appSettings, patch);
   localStorage.setItem(TYPE_KEY, appSettings.default_ext || '');
   try{ localStorage.setItem('dochunt_settings_cache', JSON.stringify(appSettings)); }catch(e){}
-  fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({default_ext: appSettings.default_ext || '',
+  const payload = {default_ext: appSettings.default_ext || '',
       default_sort: appSettings.default_sort, page_size: appSettings.page_size,
       show_history: appSettings.show_history !== false,
       font_size: appSettings.font_size || 'normal', accent: appSettings.accent || 'blue',
       close_action: appSettings.close_action || 'tray',
       auto_start: appSettings.auto_start === true,
-      result_view: appSettings.result_view || 'list'})})
+      result_view: appSettings.result_view || 'list',
+      rebuild_enabled: appSettings.rebuild_enabled === true,
+      rebuild_freq: appSettings.rebuild_freq || 'daily',
+      rebuild_time: appSettings.rebuild_time || '03:00',
+      rebuild_weekday: clampInt(appSettings.rebuild_weekday, 1, 7, 1),
+      rebuild_day: clampInt(appSettings.rebuild_day, 1, 31, 1)};
+  settingsSaveChain = settingsSaveChain.then(()=>fetch('/api/settings', {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(payload)})
     .then(r=>r.json()).then(d=>{
       if(d && d.ok && d.settings) applyServerSettings(d.settings, false);
       if(d && d.warning) toast(d.warning);
       else if(d && !d.ok) toast(d.error || '保存设置失败');
     })
-    .catch(()=>{});
+    .catch(()=>{}));
+  return settingsSaveChain;
 }
 function setDefaultTypes(val){ saveSettings({default_ext: val || ''}); }
 function applyServerSettings(s, trigger){
@@ -1682,6 +1794,11 @@ function applyServerSettings(s, trigger){
   if(['tray','exit'].includes(s.close_action)) appSettings.close_action = s.close_action;
   if(typeof s.auto_start === 'boolean') appSettings.auto_start = s.auto_start;
   if(VIEWS.some(x=>x.key===s.result_view)) appSettings.result_view = s.result_view;
+  if(typeof s.rebuild_enabled === 'boolean') appSettings.rebuild_enabled = s.rebuild_enabled;
+  if(['daily','weekly','monthly'].includes(s.rebuild_freq)) appSettings.rebuild_freq = s.rebuild_freq;
+  if(REBUILD_TIME_RE.test(s.rebuild_time || '')) appSettings.rebuild_time = s.rebuild_time;
+  if(+s.rebuild_weekday >= 1 && +s.rebuild_weekday <= 7) appSettings.rebuild_weekday = +s.rebuild_weekday;
+  if(+s.rebuild_day >= 1 && +s.rebuild_day <= 31) appSettings.rebuild_day = +s.rebuild_day;
   localStorage.setItem(TYPE_KEY, appSettings.default_ext);
   try{ localStorage.setItem('dochunt_settings_cache', JSON.stringify(appSettings)); }catch(e){}
   const sortEl = $('sort'), limitEl = $('limit');
@@ -1771,6 +1888,116 @@ function toggleTypeCat(i){
   toast('默认搜索类型已更新');
 }
 
+// ---------- 定时完全重建（设置项） ----------
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function clampInt(v, lo, hi, dft){
+  const n = parseInt(v, 10);
+  return isNaN(n) ? dft : Math.min(hi, Math.max(lo, n));
+}
+function initSchedControls(){
+  const wd = $('setRebuildWeekday'), dy = $('setRebuildDay');
+  if(wd) wd.innerHTML = WEEKDAY_NAMES.map((n, i)=>`<option value="${i+1}">${n}</option>`).join('');
+  if(dy){ let h = ''; for(let d = 1; d <= 31; d++) h += `<option value="${d}">${d} 日</option>`; dy.innerHTML = h; }
+  const seg = $('rebuildFreqSeg');
+  if(seg) seg.querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{
+      if(!REBUILD_FREQS.includes(b.dataset.freq)) return;
+      appSettings.rebuild_freq = b.dataset.freq;
+      saveSettings({rebuild_freq: b.dataset.freq});
+      syncSchedUI();
+      toast('定时重建频率：' + ({daily:'每天', weekly:'每周', monthly:'每月'}[b.dataset.freq]));
+    };
+  });
+  const en = $('setRebuildEnabled');
+  if(en) en.onchange = ()=>{
+    const on = en.checked;
+    appSettings.rebuild_enabled = on;
+    saveSettings({rebuild_enabled: on});
+    syncSchedUI();
+    toast(on ? '已开启定时完全重建' : '已关闭定时完全重建');
+  };
+  if(wd) wd.onchange = ()=>{
+    const v = clampInt(wd.value, 1, 7, 1);
+    appSettings.rebuild_weekday = v;
+    saveSettings({rebuild_weekday: v});
+    updateSchedHint();
+    toast('定时重建：每' + WEEKDAY_NAMES[v-1]);
+  };
+  if(dy) dy.onchange = ()=>{
+    const v = clampInt(dy.value, 1, 31, 1);
+    appSettings.rebuild_day = v;
+    saveSettings({rebuild_day: v});
+    updateSchedHint();
+    toast('定时重建：每月 ' + v + ' 日');
+  };
+  const tm = $('setRebuildTime');
+  if(tm) tm.onchange = ()=>{
+    let v = (tm.value || '').trim();
+    if(!REBUILD_TIME_RE.test(v) && !/^\d:\d\d$/.test(v)){ v = appSettings.rebuild_time || '03:00'; tm.value = v; toast('时间格式应为 时:分（如 03:00）'); return; }
+    if(v.length === 4) v = '0' + v;
+    appSettings.rebuild_time = v;
+    saveSettings({rebuild_time: v});
+    updateSchedHint();
+    toast('定时重建时间：' + v);
+  };
+}
+function nextRebuildDate(s, now){
+  const m = REBUILD_TIME_RE.exec(s.rebuild_time || '03:00');
+  const hh = m ? parseInt(m[1], 10) : 3, mm = m ? parseInt(m[2], 10) : 0;
+  const freq = REBUILD_FREQS.includes(s.rebuild_freq) ? s.rebuild_freq : 'daily';
+  const c = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+  if(freq === 'weekly'){
+    const target = clampInt(s.rebuild_weekday, 1, 7, 1);            // 1=周一 … 7=周日
+    const curIso = (c.getDay() + 6) % 7 + 1;
+    c.setDate(c.getDate() + (target - curIso + 7) % 7);
+    if(c <= now) c.setDate(c.getDate() + 7);
+    return c;
+  }
+  if(freq === 'monthly'){
+    const day = clampInt(s.rebuild_day, 1, 31, 1);
+    const mk = (y, mo)=>{ const last = new Date(y, mo + 1, 0).getDate(); return new Date(y, mo, Math.min(day, last), hh, mm, 0, 0); };
+    let cand = mk(now.getFullYear(), now.getMonth());
+    if(cand <= now){
+      const y = now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
+      cand = mk(y, (now.getMonth() + 1) % 12);
+    }
+    return cand;
+  }
+  if(c <= now) c.setDate(c.getDate() + 1);
+  return c;
+}
+function fmtDateTime(d){
+  const wk = '日一二三四五六'[d.getDay()];
+  return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}（周${wk}）`;
+}
+function updateSchedHint(){
+  const el = $('rebuildNextHint'); if(!el) return;
+  if(appSettings.rebuild_enabled !== true){
+    el.textContent = '定时重建未开启：开启后将在设定时间自动执行一次「完全重建」，进行中可随时点「停止」中断。';
+    return;
+  }
+  const next = nextRebuildDate(appSettings, new Date());
+  const freq = REBUILD_FREQS.includes(appSettings.rebuild_freq) ? appSettings.rebuild_freq : 'daily';
+  let rule = '每天';
+  if(freq === 'weekly') rule = '每' + WEEKDAY_NAMES[clampInt(appSettings.rebuild_weekday, 1, 7, 1) - 1];
+  else if(freq === 'monthly') rule = '每月 ' + clampInt(appSettings.rebuild_day, 1, 31, 1) + ' 日';
+  el.textContent = `下次自动重建：${fmtDateTime(next)} · 规则：${rule} ${appSettings.rebuild_time || '03:00'}（软件需保持运行，到点若正在索引会排队等待）`;
+}
+function syncSchedUI(){
+  const en = $('setRebuildEnabled');
+  if(en) en.checked = appSettings.rebuild_enabled === true;
+  const freq = REBUILD_FREQS.includes(appSettings.rebuild_freq) ? appSettings.rebuild_freq : 'daily';
+  const seg = $('rebuildFreqSeg');
+  if(seg) seg.querySelectorAll('button').forEach(b=>b.classList.toggle('active', b.dataset.freq === freq));
+  const wd = $('setRebuildWeekday'), dy = $('setRebuildDay'), tm = $('setRebuildTime');
+  if(wd) wd.value = String(clampInt(appSettings.rebuild_weekday, 1, 7, 1));
+  if(dy) dy.value = String(clampInt(appSettings.rebuild_day, 1, 31, 1));
+  if(tm) tm.value = appSettings.rebuild_time || '03:00';
+  if($('rebuildWeekdayRow')) $('rebuildWeekdayRow').style.display = freq === 'weekly' ? '' : 'none';
+  if($('rebuildDayRow')) $('rebuildDayRow').style.display = freq === 'monthly' ? '' : 'none';
+  updateSchedHint();
+}
+
 // ---------- 设置窗口（分栏式） ----------
 function switchSettingsTab(tab){
   document.querySelectorAll('#settingsTabs .stab').forEach(b=>b.classList.toggle('active', b.dataset.tab===tab));
@@ -1791,6 +2018,7 @@ function syncSettingsUI(){
   if($('accentPicks')) renderAccentPicks();
   if($('typePicks')) renderTypePicks();
   syncViewButtons();
+  if($('rebuildFreqSeg')) syncSchedUI();
 }
 document.querySelectorAll('#settingsTabs .stab').forEach(b=>{ b.onclick = ()=>switchSettingsTab(b.dataset.tab); });
 document.querySelectorAll('#setThemeSeg button').forEach(b=>{
@@ -1872,6 +2100,8 @@ $('pickerPick').onclick = ()=>{ if(pickerCur) pickerAdd(pickerCur); };
 $('newFolder').onkeydown = e=>{ if(e.key==='Enter') addFolder(); };
 $('btnIndex').onclick = ()=>startIndex(false);
 $('btnReindex').onclick = ()=>{ if(confirm('完全重建会重新解析所有文件，需要一些时间。确定继续？')) startIndex(true); };
+$('btnStopIndex').onclick = stopIndex;
+$('sideStop').onclick = stopIndex;
 $('limit').onchange = $('sort').onchange = ()=>doSearch(true);
 $('folder').onkeydown = e=>{ if(e.key==='Enter') doSearch(true); };
 $('btnHelp').onclick = ()=>toast('快捷键：Ctrl+F 搜索 · Ctrl+, 设置 · / 聚焦 · Esc 关闭 · 支持拼音搜索');
@@ -2084,7 +2314,9 @@ window.addEventListener('scroll', e=>{
 // 初始化
 applyTheme();
 applyFontSize();
+initSchedControls();
 initCustomSelects();
+syncSchedUI();
 renderViewSwitch();
 renderViewPicks();
 renderHistory();
