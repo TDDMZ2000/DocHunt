@@ -235,7 +235,8 @@ mark{background:var(--mark);color:var(--mark-text);padding:1px 3px;border-radius
 .empty{text-align:center;color:var(--muted);padding:80px 20px}
 .empty svg{width:52px;height:52px;stroke:var(--muted);opacity:.35;margin-bottom:16px}
 .empty .t{font-size:calc(15px * var(--fs,1));color:var(--text);margin-bottom:6px}
-.empty .s{font-size:calc(12px * var(--fs,1))}
+.empty .s{font-size:calc(12px * var(--fs,1));line-height:1.9}
+.empty .s a{color:var(--primary);cursor:pointer;text-decoration:underline}
 .pager{display:flex;justify-content:center;gap:12px;margin-top:22px;align-items:center}
 .page-btn{border:1px solid var(--border);background:var(--card);color:var(--text);
   border-radius:9px;padding:6px 14px;font-size:calc(12px * var(--fs,1));transition:background .12s}
@@ -610,7 +611,7 @@ kbd{display:inline-block;padding:1px 5px;border:1px solid var(--border);border-r
           <button data-ext=".txt,.md"><i class="ft-dot ft-txt"></i>文本</button>
         </div>
         <label class="f-label">路径</label>
-        <input class="f-input path" id="folder" placeholder="筛选文件夹（可选）">
+        <input class="f-input path" id="folder" placeholder="筛选文件夹（可粘贴路径）" title="按文件夹路径筛选结果：可直接粘贴完整路径（如 D:\资料\报告，带不带引号都行），也可只填文件夹名；留空表示不限路径">
         <label class="f-label">排序</label>
         <select class="f-select" id="sort">
           <option value="relevance">相关度</option>
@@ -1143,7 +1144,9 @@ async function doSearch(newSearch=true){
   const cost = ((performance.now()-t0)/1000).toFixed(2);
   totalHits = data.total||0;
   lastKeyword = kw;
-  $('meta').innerHTML = `找到 <b>${totalHits}</b> 个文件，命中「${esc(kw)}」`;
+  const fApplied = ($('folder').value || '').trim();
+  $('meta').innerHTML = `找到 <b>${totalHits}</b> 个文件，命中「${esc(kw)}」`
+    + (fApplied ? ` · 已按路径筛选：<span title="${escAttr(fApplied)}">${esc(fApplied.length > 36 ? fApplied.slice(0, 18) + '…' + fApplied.slice(-14) : fApplied)}</span>` : '');
   $('timeCost').textContent = `用时 ${cost} 秒`;
   setSearchState('done');
   renderResults(data.results||[]);
@@ -1270,7 +1273,11 @@ function renderResults(rows){
   const resEl = $('results');
   if(!rows.length){
     resEl.className = 'results';
-    resEl.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.4"><path d="M4 4l16 16M20 4L4 20"/><circle cx="12" cy="12" r="9"/></svg><div class="t">没有找到匹配结果</div><div class="s">试试更短的关键词，或调整文件类型与路径筛选</div></div>';
+    const fNow = ($('folder').value || '').trim();
+    const sub = fNow
+      ? `当前路径筛选：<b>${esc(fNow)}</b><br>该路径下没有找到匹配文件，请确认这个文件夹已加入索引（设置 → 文件夹管理），或<a onclick="selectScope('all')">清空路径筛选</a>后再试`
+      : '试试更短的关键词，或调整文件类型与路径筛选';
+    resEl.innerHTML = '<div class="empty"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.4"><path d="M4 4l16 16M20 4L4 20"/><circle cx="12" cy="12" r="9"/></svg><div class="t">没有找到匹配结果</div><div class="s">' + sub + '</div></div>';
     return;
   }
   const v = curView();

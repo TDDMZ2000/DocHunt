@@ -9,7 +9,7 @@ import re
 import sqlite3
 import threading
 
-from config import DB_PATH
+from config import DB_PATH, ALL_INDEXABLE as _DOC_EXTS
 
 # ---------------- 只读连接池 ----------------
 # 每个请求复用连接，保留 128MB 页缓存 + mmap，避免每次查询都重建缓存。
@@ -56,6 +56,64 @@ def _like_escape(s):
 
 
 _LIKE_ESCAPE = " ESCAPE '\\'"
+
+
+def _strip_path_quotes(raw):
+    """清理路径筛选输入：去首尾空白/零宽字符、去成对引号（资源管理器「复制文件地址」会带双引号）、
+    去 Windows 长路径前缀（\\\\?\\ 等）。"""
+    s = str(raw or '').strip().lstrip('\ufeff\u200b').strip()
+    pairs = {'"': '"', "'": "'", '\u201c': '\u201d', '\u2018': '\u2019', '\u300c': '\u300d'}
+    while len(s) >= 2 and pairs.get(s[0]) == s[-1]:
+        s = s[1:-1].strip()
+    for pre in ('\\\\?\\', '\\\\.\\'):
+        if s.startswith(pre):
+            s = s[len(pre):]
+    return s.strip()
+
+
+def _folder_clause(folder_filter):
+    """把「路径」筛选输入解析为 SQL 条件与参数，返回 (clause, params)；空输入返回 (None, [])。
+
+    兼容各种复制/输入方式：
+      - 完整文件夹路径：D:\\资料\\报告（正/反斜杠、尾随斜杠、盘符大小写、带引号均可），按目录边界匹配；
+      - 具体文件路径：D:\\资料\\报告\\a.pdf → 只匹配该文件；
+      - 只写盘符：D: 或 D:\\ → 匹配整个盘；
+      - 只写文件夹名或相对路径片段：报告 / 资料\\报告 → 匹配任意层级下的同名目录（按目录边界）。
+    """
+    s = _strip_path_quotes(folder_filter)
+    if not s:
+        return None, []
+    s = s.replace('/', '\\')
+    if re.match(r'^[a-zA-Z]:$', s):
+        s += '\\'
+    is_abs = bool(re.match(r'^[a-zA-Z]:\\', s)) or s.startswith('\\\\')
+    if is_abs:
+        norm = os.path.normpath(s)
+        looks_file = False
+        try:
+            if os.path.isdir(norm):
+                looks_file = False
+            elif os.path.isfile(norm):
+                looks_file = True
+        except OSError:
+            pass
+        if not looks_file:
+            ext = os.path.splitext(norm)[1].lower()
+            # 本地不存在该路径时按扩展名判断：形如 ...\\xxx.pdf 的按具体文件精确匹配
+            if ext in _DOC_EXTS and '\\' in norm[3:]:
+                looks_file = True
+        if looks_file:
+            return "f.path LIKE ?" + _LIKE_ESCAPE, [_like_escape(norm)]
+        prefix = norm.rstrip('\\') + '\\'
+        return "f.path LIKE ?" + _LIKE_ESCAPE, [_like_escape(prefix) + '%']
+    # 非完整路径：文件夹名 / 相对路径片段 → 按路径片段匹配（如「专题报告」匹配 ...\\专题报告\\...）
+    frag = re.sub(r'\\+', '\\\\', s).strip('\\')
+    while frag.startswith('.\\'):
+        frag = frag[2:]
+    frag = frag.strip('\\')
+    if not frag or frag in ('.', '..'):
+        return None, []
+    return "f.path LIKE ?" + _LIKE_ESCAPE, ['%' + _like_escape('\\' + frag + '\\') + '%']
 
 
 # ---------------- 短词 LIKE 扫描结果缓存 ----------------
@@ -788,13 +846,10 @@ def search(keyword, ext_filter=None, folder_filter=None, limit=100, offset=0, so
         if exts:
             extra.append("f.ext IN (%s)" % ','.join('?' for _ in exts))
             params.extend(exts)
-    if folder_filter and str(folder_filter).strip():
-        # 统一分隔符（兼容正斜杠 / 与尾部斜杠）、按目录边界匹配（避免「专题报告」误配「专题报告2」）
-        folder_norm = os.path.normpath(str(folder_filter).strip())
-        if folder_norm and folder_norm != '.':
-            prefix = folder_norm.rstrip('\\/') + os.sep
-            extra.append("f.path LIKE ?" + _LIKE_ESCAPE)
-            params.append(_like_escape(prefix) + '%')
+    fclause, fparams = _folder_clause(folder_filter)
+    if fclause:
+        extra.append(fclause)
+        params.extend(fparams)
     where_extra = (' AND ' + ' AND '.join(extra)) if extra else ''
 
     # 多词查询（如「小狗 小猫」「设计洪水 可行性」）：要求每个词都出现（AND）
